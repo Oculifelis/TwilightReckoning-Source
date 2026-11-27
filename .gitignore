@@ -1,0 +1,14 @@
+build/
+.gradle/
+run/
+run-server/
+*.log
+*.out
+libs/
+/AGENTS.md
+/CLAUDE.md
+/NOTES.md
+/DECISIONS.md
+review/
+tools/out/
+__pycache__/
