@@ -77,8 +77,9 @@ class Names:
         return self.idx[n]
 
 
-def strip(U, T):
-    """structure cells of U against terrain T: VOID where U is just ground, air kept inside each column's span"""
+def strip(U, T, hold=None):
+    """structure cells of U against terrain T: VOID where U is just ground, air kept inside each column's span.
+    Cells in `hold` are kept as they are, ground and air alike, so the tower brings its own footing."""
     S = U != T
     solid = S & (U != 0)
     ys = np.arange(U.shape[1])[None, :, None]
@@ -87,6 +88,8 @@ def strip(U, T):
     hi = np.where(solid, ys, -1).max(axis=1)
     span = (ys >= lo[:, None, :]) & (ys <= hi[:, None, :])
     keep = S | (span & (U == 0) & (T == 0))
+    if hold is not None:
+        keep |= hold
     return np.where(keep, U, VOID).astype(np.uint16)
 
 
@@ -141,6 +144,8 @@ def state(g, x, y, z):
                                             "waterlogged": "false"}
     if n.startswith("L:"):
         _, base, typ = n.split(":")
+        if typ == "bottom" and g.get(x, y + 1, z) == "soul_lantern":
+            typ = "double"   # a lantern can't stand on a half slab
         return f"minecraft:{base}_slab", {"type": typ, "waterlogged": "false"}
     if n.startswith("W:"):
         sides = {k: ("low" if joins(g.get(x + a, y, z + b)) else "none")
@@ -164,8 +169,9 @@ def state(g, x, y, z):
         top = y
         while g.get(x, top + 1, z) == n:
             top += 1
-        if (top - y) % 2:
-            return "minecraft:air", {}
+        dx, dz = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}[side]
+        if (top - y) % 2 or not solid(g.get(x + dx, y, z + dz)):
+            return "minecraft:air", {}   # every other cell of a tall banner, or nothing to hang on
         return f"minecraft:{color}_wall_banner", {"facing": OPP[side]}
     if n.startswith("P:"):
         kind, side = n[2:].rsplit(":", 1)
@@ -292,7 +298,18 @@ def main():
         w, _ = t.build_A2(gate)
         builds[gate] = names.remap(w)
         H = w.H
-    S = {k: strip(U, T) for k, U in builds.items()}
+    # footing: inside the yard and under the road, keep the design ground from a few blocks under the surface
+    # and the open air above it, so the real ground can neither leave holes under the tower nor poke up into it
+    d = np.hypot(np.arange(240)[:, None] - C, np.arange(240)[None, :] - C)
+    xs2 = np.arange(240)[:, None]
+    zs2 = np.arange(240)[None, :]
+    lane = (np.abs(xs2 - C) <= 4) & (zs2 > C) & (zs2 <= t.LEAD_END + 1)
+    ys = np.arange(T.shape[1])[None, :, None]
+    ring = (d > 20) & (d < 30)
+    ya = int(round(float(H[ring].mean())))
+    top = np.where(d < 34, G + 11, H + 5)[:, None, :]
+    hold = ((d < 34) | lane)[:, None, :] & (ys >= ya - 6) & (ys <= top)
+    S = {k: strip(U, T, hold) for k, U in builds.items()}
     D = (S["g1"] != S["g2"]) | (S["g1"] != S["g3"])
     body_all = np.where(D, VOID, S["g1"]).astype(np.uint16)
 
@@ -300,11 +317,9 @@ def main():
     crown = body_all.copy()
     crown[:, :yA - 1, :] = VOID
     body_all[:, yA - 1:, :] = VOID
-    # yard: outside the plinth, below the crown
-    d = np.hypot(np.arange(240)[:, None] - C, np.arange(240)[None, :] - C)
-    ys = np.arange(body_all.shape[1])[None, :, None]
+    # yard: outside the plinth, below the crown, and the road out past the yard gate
     outside = (d > 17.5)[:, None, :] & (ys < G + 12)
-    body_all[:, :, :][np.broadcast_to((d > 36)[:, None, :], body_all.shape)] = VOID   # path past the yard gate
+    body_all[:, :, :][np.broadcast_to(((d > 36) & ~lane)[:, None, :], body_all.shape)] = VOID
     yard = np.where(outside, body_all, VOID).astype(np.uint16)
     body = np.where(outside, VOID, body_all).astype(np.uint16)
 
@@ -320,9 +335,7 @@ def main():
     assert best, "no open arena floor cell for the spawner"
     crown[best] = names.add(SPAWNER)
 
-    # anchor: mean design ground on the yard ring, matched to the found surface height in game
-    ring = (d > 20) & (d < 30)
-    ya = int(round(float(H[ring].mean())))
+    # anchor ya (above): mean design ground on the yard ring, matched to the found surface height in game
 
     for root, _, files in os.walk(OUT):
         for f in files:

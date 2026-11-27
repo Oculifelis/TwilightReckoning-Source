@@ -903,6 +903,38 @@ def gatehouse_g3(w):
 
 
 # ------------------------------------------------------------------ build
+LEAD_END = C + 46
+GROUND = {"dirt", "grass_block", "coarse_dirt", "podzol", "rooted_dirt", "moss_block", "stone", "mossy_cobblestone",
+          "gravel", "andesite", "tuff"}
+
+
+def lead_path(w):
+    """a paved road from the gate out past the yard, lit by lantern posts, so the way in reads from afar"""
+    for z in range(GZ + 5, LEAD_END + 1):
+        for x in range(C - 2, C + 3):
+            h = int(w.H[x, z])
+            if w.get(x, h, z) not in GROUND:
+                continue
+            edge = abs(x - C) == 2
+            w.put(x, h, z, ("coarse_dirt" if hsh(x, 5, z) > 0.5 else "gravel") if edge else
+                  ("stone_bricks" if hsh(x, 3, z) > 0.35 else "mossy_stone_bricks"))
+        if (z - GZ) % 6 == 0:
+            for x in (C - 3, C + 3):
+                h = int(w.H[x, z])
+                if w.get(x, h + 1, z) != "air":
+                    continue
+                w.put(x, h + 1, z, "W:stone_brick")
+                w.put(x, h + 2, z, "W:stone_brick")
+                w.put(x, h + 3, z, "soul_lantern")
+
+
+def climb_foot_lights(w):
+    """lanterns where the gate stair reaches the plinth and the helix climb begins"""
+    for x in (C - 3, C + 3):
+        if w.get(x, G + 2, C + 16) != "air" and w.get(x, G + 3, C + 16) == "air":
+            w.put(x, G + 3, C + 16, "soul_lantern")
+
+
 def build_A2(gate=None):
     w, info = build_A(gate=gate is None)
     d = Detail(w)
@@ -916,6 +948,8 @@ def build_A2(gate=None):
         gatehouse(w)
     else:
         globals()["gatehouse_" + gate](w)
+    lead_path(w)
+    climb_foot_lights(w)
     rooms(w)
     crown_dressing(w)
     arena(w)

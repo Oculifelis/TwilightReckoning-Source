@@ -18,13 +18,15 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
+import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.neoforged.neoforge.common.world.PieceBeardifierModifier;
 import twilightforest.world.components.structures.SpawnIndexProvider;
 import twilightforest.world.components.structures.util.ProgressionPiece;
 
 /** One template of the Lich Tower. Never rotated. Yard and gate pieces spawn the outdoor mobs, the rest the indoor ones. */
-public final class LichTowerPiece extends TemplateStructurePiece implements SpawnIndexProvider, ProgressionPiece {
+public final class LichTowerPiece extends TemplateStructurePiece implements SpawnIndexProvider, ProgressionPiece, PieceBeardifierModifier {
     public LichTowerPiece(StructureTemplateManager templates, LichTowerLayout.Tile tile, BlockPos centre) {
         super(TRStructures.LICH_TOWER_PIECE.get(), 0, templates, location(tile.name()), location(tile.name()).toString(),
             settings(), centre.offset(tile.dx(), tile.dy(), tile.dz()));
@@ -53,6 +55,26 @@ public final class LichTowerPiece extends TemplateStructurePiece implements Spaw
     @Override
     public int getSpawnIndex() {
         return templateName.contains("/yard/") || templateName.contains("/gate/") ? 0 : 1;
+    }
+
+    /** Only tiles that sit on the ground shape the terrain. Upper tower tiles and the crown would grow floating land rings. */
+    private boolean onGround() {
+        return !(templateName.contains("/crown") || templateName.matches(".*/body/t_\\d_[12]_\\d$"));
+    }
+
+    @Override
+    public BoundingBox getBeardifierBox() {
+        return getBoundingBox();
+    }
+
+    @Override
+    public TerrainAdjustment getTerrainAdjustment() {
+        return onGround() ? TerrainAdjustment.BEARD_THIN : TerrainAdjustment.NONE;
+    }
+
+    @Override
+    public int getGroundLevelDelta() {
+        return 0;
     }
 
     @Override
