@@ -85,7 +85,7 @@ def rune_circle(w, cx, y, cz, r=2):
 
 
 # ------------------------------------------------------------------ A: necromancer's spire
-def build_A():
+def build_A(gate=True):
     w = World(240, 170, 240, seed=11)
     G = 27
 
@@ -264,21 +264,22 @@ def build_A():
 
     # gatehouse to the south and approach stair
     gz = C + 24
-    for gx in (C - 8, C + 8):
+    for gx in ((C - 8, C + 8) if gate else ()):
         hb = int(w.H[gx, gz])
         round_wall(w, gx, gz, hb - 2, G + 16, 4, 1, G, ribs=4, rib_off=math.pi / 4)
         w.band(gx, gz, G + 16, w.ring(gx, gz, 5, 1))
         w.crenels(gx, gz, G + 17, w.ring(gx, gz, 5, 1))
         w.cone(gx, gz, G + 18, 4.5, 11)
         w.window(gx, gz, math.pi / 2, 4, 1, G + 8, 3, glass="lit_window")
-    for y in range(int(w.H[C, gz]) - 2, G + 12):
+    for y in (range(int(w.H[C, gz]) - 2, G + 12) if gate else ()):
         m = w.rect(C - 5, C + 5, gz - 1, gz + 1)
         w.layer(y, m, wall_mix(y, G))
-    for y in range(int(w.H[C, gz]) + 1, G + 8):   # gate arch
+    for y in (range(int(w.H[C, gz]) + 1, G + 8) if gate else ()):   # gate arch
         half = 2 if y < G + 6 else 1
         w.clear(y, w.rect(C - half, C + half, gz - 1, gz + 1))
-    w.crenels(C, gz, G + 12, w.rect(C - 5, C + 5, gz - 1, gz + 1))
-    w.put(C, G + 8, gz + 2, "soul_lantern")
+    if gate:
+        w.crenels(C, gz, G + 12, w.rect(C - 5, C + 5, gz - 1, gz + 1))
+        w.put(C, G + 8, gz + 2, "soul_lantern")
     for z in range(gz - 1, C + 15):
         k = (gz - z)
         y = int(w.H[C, gz]) + max(0, int(k * 0.6))

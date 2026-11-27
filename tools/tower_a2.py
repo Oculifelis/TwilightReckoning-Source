@@ -560,9 +560,351 @@ def rooms(w):
         w.candles(w.ring(C, C, ri, 1) & win, f + 1, 0.4, seed=idx)
 
 
+# ------------------------------------------------------------------ gatehouse options (round 3)
+MOSS = (("mossy_stone_bricks", 0.42), ("cracked_stone_bricks", 0.3), ("stone_bricks", 0.16), ("mossy_cobblestone", 0.12))
+GZ = C + 24
+
+
+def gate_floor(w):
+    return int(w.H[C, GZ])
+
+
+def step_y(w, z):
+    """walking block height of the approach line at z: plinth top down to the gate floor"""
+    return max(gate_floor(w), G + 2 - (z - (C + 15)))
+
+
+def approach(w, mix=None, z_end=None, walls=True):
+    """stair from the plinth down to the gate floor, on the passage line to the climb"""
+    hb = gate_floor(w)
+    z_end = z_end or GZ + 3
+    for x in range(C - 2, C + 3):          # open the plinth parapet where the line arrives
+        for z in (C + 14, C + 15, C + 16):
+            for y in range(G + 3, G + 8):
+                w.put(x, y, z, "air")
+    for z in range(C + 16, z_end + 1):
+        y = step_y(w, z)
+        stair = hb < y < G + 2
+        for x in range(C - 2, C + 3):
+            for yy in range(int(w.H[x, z]) - 1, y):
+                w.put(x, yy, z, pick(mix, x, yy, z) if mix else ("cobblestone" if hsh(x, yy, z) > 0.6 else "stone_bricks"))
+            if stair:
+                w.put(x, y, z, "S:stone_brick:north:bottom")
+            else:
+                w.put(x, y, z, "stone_bricks" if hsh(x, 9, z) > 0.3 else "mossy_stone_bricks")
+            for yy in range(y + 1, y + 5):
+                w.put(x, yy, z, "air")
+        if walls:
+            for x in (C - 3, C + 3):
+                for yy in range(int(w.H[x, z]) - 1, y + 1):
+                    w.put(x, yy, z, pick(mix, x, yy, z) if mix else pick(wall_mix(yy, G), x, yy, z))
+                w.put(x, y + 1, z, "W:mossy_stone_brick" if mix else "W:stone_brick")
+
+
+def pointed_open(half, h):
+    """(dx, dy) cells of a pointed arch opening, dy from 0 at the sill"""
+    cells = set()
+    spring = h - 2 - half
+    for dy in range(h):
+        hw = half if dy <= spring else max(half - (dy - spring), 0)
+        if dy == h - 1:
+            hw = 0
+        for dx in range(-hw, hw + 1):
+            cells.add((dx, dy))
+    return cells
+
+
+def arch_ring(O):
+    ring = set()
+    for (dx, dy) in O:
+        for ex in (-1, 0, 1):
+            for ey in (-1, 0, 1):
+                c = (dx + ex, dy + ey)
+                if c not in O and c[1] >= 0:
+                    ring.add(c)
+    return ring
+
+
+def arch(w, cx, y0, z_back, z_face, half, h, proud=True, portcullis_z=None, port_from=3):
+    """cut a pointed arch passage and frame its face with voussoirs standing one block proud"""
+    O = pointed_open(half, h)
+    for (dx, dy) in O:
+        for z in range(min(z_back, z_face), max(z_back, z_face) + 1):
+            w.put(cx + dx, y0 + dy, z, "air")
+    ring = arch_ring(O)
+    cy = h - 2 - half
+    top = max(c[1] for c in ring)
+    for (dx, dy) in ring:
+        if dx == 0 and dy == top:
+            m = "chiseled_stone_bricks"
+        elif dy > cy:     # voussoirs: alternate light and dark around the curve
+            a = math.atan2(dy - cy, abs(dx))
+            m = "polished_andesite" if int(a / 0.32) % 2 == 0 else "stone_bricks"
+        else:             # jambs: long-and-short quoins
+            m = "polished_andesite" if (dy // 2) % 2 == 0 else "stone_bricks"
+        w.put(cx + dx, y0 + dy, z_face, m)
+        if proud:
+            w.put(cx + dx, y0 + dy, z_face + 1, m)
+    if proud:   # hood moulding over the curve
+        for (dx, dy) in ring:
+            if dy >= cy and (dx, dy + 1) not in ring and (dx, dy + 1) not in O:
+                f = "west" if dx > 0 else "east" if dx < 0 else None
+                w.put(cx + dx, y0 + dy + 1, z_face + 1, f"S:stone_brick:{f}:bottom" if f else "L:stone_brick:bottom")
+    if portcullis_z is not None:
+        for (dx, dy) in O:
+            if dy >= port_from:
+                w.put(cx + dx, y0 + dy, portcullis_z, "B:iron_bars:south")
+    return O
+
+
+def slit(w, cx, cz, ang, r, y0, h=3):
+    w.window(cx, cz, ang, r, 1, y0, h, glass="dark_window", trim="stone_bricks")
+
+
+def drum(w, gx, gz, hb, ytop, r, cone_h, cone_r=None, slits=(), tip=3, mix=None):
+    """slender round tower with a battered foot, a band under a steep cone"""
+    for y in range(hb - 3, ytop + 1):
+        w.layer(y, w.disc(gx, gz, r), mix or wall_mix(y, G))
+    for y in range(hb + 1, ytop):
+        w.clear(y, w.disc(gx, gz, r - 1.2))
+    for y in range(int(w.H[gx, gz]) - 3, hb + 2):
+        w.layer(y, w.ring(gx, gz, r + 1, 1) & (w.W[:, y, :] == 0), FOUND)
+    w.stairs_layer(hb + 2, w.ring(gx, gz, r + 1, 1) & (w.W[:, hb + 2, :] == 0), gx, gz, "mossy_stone_brick", "bottom",
+                   outward=True)
+    w.band(gx, gz, ytop, w.ring(gx, gz, r + 1, 1))
+    for a, y in slits:
+        slit(w, gx, gz, a, r, y, 3)
+    return w.cone(gx, gz, ytop + 1, cone_r or r + 1.4, cone_h, tip=tip)
+
+
+def pave(w, z0, z1, hb):
+    for z in range(z0, z1 + 1):
+        for x in range(C - 2, C + 3):
+            if step_y(w, z) == hb:
+                w.put(x, hb, z, "stone_bricks" if hsh(x, 3, z) > 0.3 else "mossy_stone_bricks")
+
+
+def gatehouse_g1(w):
+    """twin slender drums with steep cones, a curtain with a tall pointed arch, portcullis, slits only"""
+    hb = gate_floor(w)
+    approach(w)
+    for s in (-1, 1):
+        gx = C + 7 * s
+        out = 0.0 if s > 0 else math.pi
+        drum(w, gx, GZ, hb, G + 15, 3, 16, cone_r=4.2,
+             slits=((math.pi / 2, hb + 3), (math.pi / 2, G + 4), (math.pi / 2, G + 10), (out, G + 2), (out - s * 0.9, G + 9)))
+        w.band(gx, GZ, G + 7, w.ring(gx, GZ, 4, 1) & (w.W[:, G + 7, :] == 0))
+    for y in range(hb - 3, G + 9):
+        w.layer(y, w.rect(C - 4, C + 4, GZ - 1, GZ + 1), wall_mix(y, G))
+    for y in range(hb - 3, G + 9):
+        w.layer(y, w.rect(C - 5, C + 5, GZ - 1, GZ + 1) & (w.W[:, y, :] == 0), wall_mix(y, G))
+    w.layer(G + 9, w.rect(C - 4, C + 4, GZ - 2, GZ + 2), TRIM)
+    for x in range(C - 4, C + 5):
+        for z in (GZ - 2, GZ + 2):
+            w.put(x, G + 8, z, f"S:deepslate_brick:{'south' if z > GZ else 'north'}:top", only_air=True)
+            if (x - C) % 2 == 0:
+                w.put(x, G + 10, z, "stone_bricks")
+                w.put(x, G + 11, z, "L:stone_brick:bottom")
+    arch(w, C, hb + 1, GZ - 1, GZ + 1, 2, 11, portcullis_z=GZ, port_from=5)
+    for x in (C - 3, C + 3):
+        w.put(x, hb + 1, GZ + 3, "W:stone_brick")
+        w.put(x, hb + 2, GZ + 3, "soul_lantern")
+    pave(w, GZ - 1, GZ + 4, hb)
+
+
+def gatehouse_g2(w):
+    """one tall narrow gate tower on the approach line, a short covered ramp tying it to the plinth"""
+    hb = gate_floor(w)
+    gx, gz = C, GZ + 1
+    approach(w, z_end=gz + 7)
+    drum(w, gx, gz, hb, G + 22, 3.6, 20, cone_r=4.8,
+         slits=((0.0, G + 4), (math.pi, G + 4), (0.0, G + 14), (math.pi, G + 14), (math.pi / 2, G + 14),
+                (math.pi * 0.25, G + 9), (math.pi * 0.75, G + 9)))
+    for y in (G + 7, G + 15):
+        w.band(gx, gz, y, w.ring(gx, gz, 4.6, 1) & (w.W[:, y, :] == 0))
+    # flat frontispiece with a little gable for the arch
+    for y in range(hb - 2, G + 8):
+        w.layer(y, w.rect(C - 4, C + 4, gz + 3, gz + 4), wall_mix(y, G))
+    for x in range(C - 4, C + 5):
+        k = 4 - abs(x - C)
+        for y in range(G + 8, G + 8 + k):
+            w.put(x, y, gz + 3, pick(wall_mix(y, G), x, y, gz + 3))
+            w.put(x, y, gz + 4, pick(wall_mix(y, G), x, y, gz + 4))
+        f = "east" if x < C else "west" if x > C else None
+        w.put(x, G + 8 + k, gz + 4, f"S:stone_brick:{f}:bottom" if f else "chiseled_stone_bricks")
+        w.put(x, G + 8 + k, gz + 3, f"S:stone_brick:{f}:bottom" if f else "chiseled_stone_bricks")
+    # passage straight through the tower, stepping up inside to meet the ramp
+    for z in range(gz - 5, gz + 5):
+        y = step_y(w, z)
+        for x in range(C - 2, C + 3):
+            for yy in range(y + 1, y + 6):
+                w.put(x, yy, z, "air")
+    arch(w, C, hb + 1, gz + 2, gz + 4, 2, 11, portcullis_z=gz + 3, port_from=5)
+    for x in (C - 3, C + 3):
+        w.put(x, hb + 1, gz + 6, "W:stone_brick")
+        w.put(x, hb + 2, gz + 6, "soul_lantern")
+    # small corbelled turret clinging to the tower, like the ones on the shaft
+    a = math.pi * 0.2
+    tx, tz = int(round(gx + math.cos(a) * 4.8)), int(round(gz + math.sin(a) * 4.8))
+    if False:
+        turret(w, tx, tz, G + 13, G + 19, 2, G, roof_h=8, roof_r=3.0, corbel_from=G + 9, windows=1)
+    # covered ramp from the tower back to the plinth
+    for z in range(C + 16, gz - 3):
+        y = step_y(w, z)
+        yr = max(step_y(w, zz) for zz in (z, z - 1)) + 5
+        for x in (C - 3, C + 3):
+            for yy in range(int(w.H[x, z]) - 1, yr):
+                w.put(x, yy, z, pick(wall_mix(yy, G), x, yy, z))
+            if z % 2 == 1:
+                w.put(x, y + 2, z, "dark_window")
+                w.put(x, y + 3, z, "dark_window")
+        for x in range(C - 4, C + 5):
+            dx = abs(x - C)
+            yy = yr + (4 - dx) // 2
+            f = "east" if x < C else "west"
+            if dx == 0:
+                w.put(x, yy, z, "deepslate_tiles")
+            else:
+                w.put(x, yy, z, f"S:deepslate_tile:{f}:bottom")
+            for k in range(yr, yy):
+                w.put(x, k, z, "deepslate_tiles" if dx <= 2 else "stone_bricks")
+        for x in range(C - 2, C + 3):
+            for yy in range(y + 1, yr):
+                w.put(x, yy, z, "air")
+        if z % 3 == 0:
+            w.put(C, yr - 1, z, "iron_chain")
+            w.put(C, yr - 2, z, "soul_lantern")
+    pave(w, gz - 1, gz + 7, hb)
+
+
+def ivy(w, x, z, ytop, n, seed=0):
+    for i in range(n):
+        y = ytop - i
+        if w.get(x, y, z) != "air":
+            break
+        w.put(x, y, z, "leaves_dark_oak" if hsh(x, y, z, seed) > 0.25 else "leaves_oak")
+
+
+def top_at(w, x, z, y0, y1):
+    ys = [y for y in range(y0, y1) if w.W[x, y, z]]
+    return max(ys) if ys else y0
+
+
+def gatehouse_g3(w):
+    """the gate as a ruin: a broken arch, one standing tower stub, moss, ivy, graves spilling over the path"""
+    hb = gate_floor(w)
+    approach(w, mix=MOSS)
+    for z in range(C + 17, C + 23):    # cracked and missing step edges
+        y = step_y(w, z)
+        for x in (C - 2, C + 2):
+            if hsh(x, 4, z) < 0.4:
+                w.put(x, y, z, "mossy_cobblestone")
+    # piers: the west one stands to full height, the east one is broken off
+    for x in range(C - 4, C + 5):
+        if abs(x - C) < 3:
+            continue
+        for z in range(GZ - 1, GZ + 2):
+            lim = hb + 11 if x < C else hb + 4 + int(hsh(x, 1, z) * 3)
+            for y in range(hb - 2, lim + 1):
+                w.put(x, y, z, pick(MOSS, x, y, z))
+    O = pointed_open(2, 9)
+    for (dx, dy) in arch_ring(O):     # only the west half of the arch survives
+        if dx <= -1 or (dx >= 2 and dy <= 3):
+            for z in range(GZ - 1, GZ + 2):
+                w.put(C + dx, hb + 1 + dy, z, pick(MOSS, C + dx, dy, z) if dy < 7 else "chiseled_stone_bricks")
+    w.put(C - 1, hb + 9, GZ + 1, "S:mossy_stone_brick:east:top")
+    for x in range(C - 2, C):     # a stretch of rusted portcullis still hanging
+        for y in range(hb + 6, hb + 9):
+            if (x - C, y - hb - 1) in O:
+                w.put(x, y, GZ, "B:iron_bars:south")
+    # standing stub of the west tower with a jagged crown
+    sx = C - 8
+    for y in range(int(w.H[sx, GZ]) - 3, hb + 2):
+        w.layer(y, w.ring(sx, GZ, 4, 1) & (w.W[:, y, :] == 0), FOUND)
+    xs, zs = np.nonzero(w.ring(sx, GZ, 3, 1))
+    for x, z in zip(xs, zs):
+        lim = G + 5 + int(hsh(x, 2, z) * 7) - (4 if x > sx and z < GZ else 0)
+        for y in range(hb - 3, lim + 1):
+            w.put(x, y, z, pick(MOSS, x, y, z))
+    slit(w, sx, GZ, math.pi / 2, 3, hb + 3)
+    slit(w, sx, GZ, math.pi, 3, G + 3)
+    for x, z in zip(xs, zs):
+        t = top_at(w, x, z, hb, G + 14)
+        if hsh(x, 6, z) < 0.3:
+            w.put(x, t + 1, z, "moss_block" if hsh(x, 7, z) < 0.6 else "L:mossy_stone_brick:bottom")
+    # low broken curtain between the stub and the pier
+    for z in range(GZ - 1, GZ + 2):
+        for y in range(hb - 1, hb + 3 + int(hsh(C - 5, 8, z) * 3)):
+            w.put(C - 5, y, z, pick(MOSS, C - 5, y, z))
+    # east tower down to its footing ring, rubble around it
+    ex = C + 8
+    xs2, zs2 = np.nonzero(w.ring(ex, GZ, 3, 1))
+    for x, z in zip(xs2, zs2):
+        for y in range(int(w.H[x, z]) - 1, hb + 1 + int(hsh(x, 3, z) * 3)):
+            w.put(x, y, z, pick(MOSS, x, y, z))
+    rng = np.random.default_rng(31)
+    mats = ["mossy_cobblestone", "mossy_stone_bricks", "cracked_stone_bricks", "cobblestone"]
+    for _ in range(16):
+        x = ex + rng.uniform(-6, 6)
+        z = GZ + rng.uniform(-4, 7)
+        if abs(x - C) < 3.5:
+            continue
+        w._blob(x, w.H[int(x), int(z)] + 0.6, z, rng.uniform(0.8, 1.6), rng.uniform(0.5, 1.1), rng.uniform(0.8, 1.6),
+                mats[rng.integers(4)], holes=0.25)
+    for _ in range(9):   # loose blocks on and beside the path
+        x = int(C + rng.uniform(-4, 4))
+        z = int(GZ + rng.uniform(1, 9))
+        g = int(w.H[x, z])
+        w.put(x, g + 1, z, ["L:mossy_stone_brick:bottom", "mossy_cobblestone", "L:cobblestone:bottom"][rng.integers(3)],
+              only_air=True)
+    # ivy down the ruins
+    ivy(w, C - 4, GZ + 2, hb + 11, 4)
+    ivy(w, C - 3, GZ + 2, hb + 10, 2)
+    ivy(w, C + 4, GZ + 2, hb + 5, 2)
+    for a in (1.3, 2.7):
+        x, z = int(round(sx + math.cos(a) * 4)), int(round(GZ + math.sin(a) * 4))
+        xi, zi = int(round(sx + math.cos(a) * 3)), int(round(GZ + math.sin(a) * 3))
+        ivy(w, x, z, top_at(w, xi, zi, hb, G + 14), 3 + int(hsh(x, 2, z) * 3), seed=int(a * 10))
+    for x, z in ((C - 3, GZ + 2), (C + 3, GZ), (C - 7, GZ + 4)):
+        w.put(x, int(w.H[x, z]) + 1, z, "cobweb", only_air=True)
+    # graves spilling out in front of the gate, some leaning
+    placed = []
+    for _ in range(400):
+        if len(placed) >= 13:
+            break
+        x = int(round(C + rng.uniform(-13, 13)))
+        z = int(round(GZ + rng.uniform(3, 13)))
+        if abs(x - C) < 4 or any((x - p) ** 2 + (z - q) ** 2 < 8 for p, q in placed):
+            continue
+        placed.append((x, z))
+        g = int(w.H[x, z])
+        k = hsh(x, 1, z)
+        if k < 0.35:
+            w.put(x, g + 1, z, "S:mossy_cobblestone:" + ("east" if x > C else "west") + ":bottom")
+        elif k < 0.7:
+            w.put(x, g + 1, z, "W:mossy_cobblestone")
+            if hsh(x, 5, z) < 0.5:
+                w.put(x, g + 2, z, "candle")
+        else:
+            w.put(x, g + 1, z, "W:mossy_stone_brick")
+            w.put(x, g + 2, z, "L:mossy_stone_brick:bottom")
+        w.put(x, g, z + 1, "podzol")
+        w.put(x, g, z + 2, "coarse_dirt")
+    # a dead tree by the gate
+    tx, tz = C + 11, GZ + 7
+    g = int(w.H[tx, tz])
+    for y in range(g + 1, g + 8):
+        w.put(tx, y, tz, "log_dark_oak")
+    for (dx, dy) in ((1, 5), (2, 6), (-1, 6), (-2, 7), (0, 8)):
+        w.put(tx + dx, g + dy, tz, "log_dark_oak")
+    for x in (C - 2, C + 2):
+        z = GZ + 4
+        w.put(x, int(w.H[x, z]) + 1, z, "soul_lantern", only_air=True)
+
+
 # ------------------------------------------------------------------ build
-def build_A2():
-    w, info = build_A()
+def build_A2(gate=None):
+    w, info = build_A(gate=gate is None)
     d = Detail(w)
     protect(d)
     skirt_and_yard(d)
@@ -570,16 +912,21 @@ def build_A2():
     windows_and_bands(d)
     clinging_turrets(w)
     climb_parapet(w)
-    gatehouse(w)
+    if gate is None:
+        gatehouse(w)
+    else:
+        globals()["gatehouse_" + gate](w)
     rooms(w)
     crown_dressing(w)
     arena(w)
     gz = C + 24
     info["cams"] = {
-        "far": {"eye": (C + 42, 52, 236), "target": (C, G + 60, C), "fov": 60, "fog": 260},
+        "far": ({"eye": (C + 42, 52, 236), "target": (C, G + 60, C), "fov": 60, "fog": 260} if gate is None else
+                {"eye": (C + 42, 52, 236), "target": (C, G + 54, C), "fov": 62, "fog": 260}),
         "mid": {"eye": (C + 96, G + 64, C + 100), "target": (C, G + 66, C), "fov": 58},
         "wall": {"eye": (C + 46, G + 42, C + 22), "target": (C + 4, G + 40, C + 2), "fov": 42},
-        "gate": {"eye": (C + 9, G + 15, C + 50), "target": (C, G + 8, C + 24), "fov": 56},
+        "gate": ({"eye": (C + 9, G + 15, C + 50), "target": (C, G + 8, C + 24), "fov": 56} if gate is None else
+                 {"eye": (C + 34, G + 20, C + 70), "target": (C, G + 15, C + 24), "fov": 56}),
         "cutaway": {"eye": (C - 44, G + 32, C + 14), "target": (C, G + 30, C), "fov": 64, "amb": 0.55,
                     "cut": (C - 40, C, G + 4, yA - 8, C - 30, C + 31)},
         "arena": {"eye": (C + 20, yA + 24, C + 27), "target": (C - 2, yA + 2, C - 2), "fov": 70},
@@ -607,11 +954,13 @@ def main():
     views = args[args.index("--views") + 1].split(",") if "--views" in args else list(VIEWS)
     import voxel_render as vr
     import plan_sketch
-    w, info = build_A2()
+    gate = args[args.index("--gate") + 1] if "--gate" in args else None
+    tag = "G" + gate[1:] if gate else "A2"
+    w, info = build_A2(gate)
     G_ = vr.Grid(w)
     for v in views:
         if v == "plan":
-            plan_sketch.draw(w, info, "A").save(os.path.join(out, "lich_A2_plan.png"))
+            plan_sketch.draw(w, info, "A").save(os.path.join(out, f"lich_{tag}_plan.png"))
         else:
             cam = dict(info["cams"][v])
             kw = {k: cam.pop(k) for k in ("fog", "amb", "interior_floor", "exposure", "sun") if k in cam}
@@ -623,7 +972,7 @@ def main():
                 GG = vr.Grid(w)
                 w.W = keep
             img = vr.render_view(GG, cam, W=int(1600 * scale), H=int(900 * scale), **kw)
-            img.save(os.path.join(out, f"lich_A2_{v}.png"), optimize=True)
+            img.save(os.path.join(out, f"lich_{tag}_{v}.png"), optimize=True)
         print(v, flush=True)
 
 
