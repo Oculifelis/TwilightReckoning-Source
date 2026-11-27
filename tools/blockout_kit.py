@@ -66,6 +66,7 @@ class World:
         self.W[x, y, z] = self.m(name) if name != "air" else 0
 
     def get(self, x, y, z):
+        x, y, z = int(round(x)), int(round(y)), int(round(z))
         if not self.inb(x, y, z):
             return "air"
         return self.mats[self.W[x, y, z]]
@@ -336,22 +337,22 @@ def gable(w, x0, x1, z0, z1, y0, axis="z", base="deepslate_tile", full=ROOF, und
         lo, hi = mid - (half - k), mid + (half - k)
         for b in range(b0, b1 + 1):
             for a, fc in ((lo, "pos"), (hi, "neg")):
-                ai = int(round(a))
+                ia = int(round(a))
                 if axis == "z":
                     facing = "east" if fc == "pos" else "west"
-                    x, z = ai, b
+                    x, z = ia, b
                 else:
                     facing = "south" if fc == "pos" else "north"
-                    x, z = b, ai
+                    x, z = b, ia
                 if hi - lo < 0.9:
                     w.put(x, y, z, "deepslate_tiles")
                 else:
                     w.put(x, y, z, f"S:{base}:{facing}:bottom")
-                    ai2 = ai + (1 if fc == "pos" else -1)
+                    ia2 = ia + (1 if fc == "pos" else -1)
                     if axis == "z":
-                        w.put(ai2, y, b, under)
+                        w.put(ia2, y, b, under)
                     else:
-                        w.put(b, y, ai2, under)
+                        w.put(b, y, ia2, under)
             if ends is not None and b in (b0, b1):
                 for a in range(int(round(lo)) + 1, int(round(hi))):
                     if axis == "z":

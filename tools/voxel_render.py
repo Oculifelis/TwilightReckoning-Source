@@ -50,6 +50,13 @@ SPECIAL = {
     "chain_link": ("iron_block", "iron_block", (0.38, 0.40, 0.44)),
     "soul_fire": ("soul_fire_0", "soul_fire_0", None),
     "soul_campfire": ("soul_campfire_log_lit", "soul_campfire_log_lit", None),
+    "bookshelf": ("oak_planks", "bookshelf", None),
+    "chiseled_bookshelf": ("chiseled_bookshelf_top", "chiseled_bookshelf_occupied", None),
+    "lectern": ("lectern_top", "lectern_sides", None),
+    "barrel": ("barrel_top", "barrel_side", None),
+    "cauldron": ("cauldron_top", "cauldron_side", None),
+    "brewing_stand": ("brewing_stand_base", "brewing_stand", None),
+    "dark_oak_fence": ("dark_oak_planks", "dark_oak_planks", None),
 }
 
 
@@ -58,7 +65,8 @@ def _jar_img(name):
     if _jar is None:
         _jar = zipfile.ZipFile(JAR)
     try:
-        im = Image.open(_jar.open(f"assets/minecraft/textures/block/{name}.png"))
+        sub = name if "/" in name else "block/" + name
+        im = Image.open(_jar.open(f"assets/minecraft/textures/{sub}.png"))
         im.load()
         return im
     except KeyError:
@@ -106,6 +114,10 @@ def base_of(mat):
         return mat.split(":")[1], "stairs"
     if mat.startswith("L:"):
         return mat.split(":")[1], "slab"
+    if mat.startswith("W:"):
+        return mat.split(":")[1], "wall"
+    if mat[:2] in ("B:", "N:", "P:"):
+        return mat.split(":")[1], "plane"
     return mat, "full"
 
 
@@ -154,6 +166,21 @@ def shape(mat):
             s[:] = True
         else:
             s[:, 0 if t == "bottom" else 1, :] = True
+        return s
+    if kind == "wall":
+        s[:] = True
+        s[:, 1, 1] = False
+        return s
+    if kind == "plane":
+        side = mat.split(":")[2]
+        if side == "north":
+            s[:, :, 0] = True
+        elif side == "south":
+            s[:, :, 1] = True
+        elif side == "west":
+            s[0, :, :] = True
+        else:
+            s[1, :, :] = True
         return s
     if b == "candle":
         s[0, 0, 0] = True
