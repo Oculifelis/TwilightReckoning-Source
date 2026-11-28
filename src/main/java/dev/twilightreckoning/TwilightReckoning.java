@@ -1,7 +1,10 @@
 package dev.twilightreckoning;
 
 import com.mojang.logging.LogUtils;
+import dev.twilightreckoning.boss.BossReworks;
+import dev.twilightreckoning.boss.lich.LichSelfTest;
 import dev.twilightreckoning.registry.TRStructures;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
@@ -14,6 +17,10 @@ public final class TwilightReckoning {
 
     public TwilightReckoning(IEventBus modBus) {
         TRStructures.register(modBus);
+        NeoForge.EVENT_BUS.register(BossReworks.class);
+        if (System.getProperty("twilightreckoning.selftest") != null) {
+            NeoForge.EVENT_BUS.register(LichSelfTest.class);
+        }
         boolean fundamentum = ModList.get().isLoaded("fundamentum");
         LOG.info("Twilight Reckoning loaded (Fundamentum extras {})", fundamentum ? "on" : "off");
     }
