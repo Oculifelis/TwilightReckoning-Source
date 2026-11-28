@@ -75,6 +75,7 @@ public final class LichFightGoal extends Goal {
     private int helperCd = 60;
     private int stormCd = 100;
     private int lastPoint = -1;
+    private Vec3 anchor;
     private boolean lastWasVolley;
     private int fired;
     private final List<Strike> strikes = new ArrayList<>();
@@ -177,6 +178,11 @@ public final class LichFightGoal extends Goal {
         lich.getLookControl().setLookAt(target, 30, 30);
         lich.getNavigation().stop();
         tickStrikes(level);
+        if (phase == 2 && anchor != null && shift <= 0 && lich.position().distanceToSqr(anchor) > 2.25) {
+            // Twilight Forest teleports the Lich when it is hit; in phase 2 only the marked jumps may move it.
+            lich.snapTo(anchor.x, anchor.y, anchor.z, lich.getYRot(), lich.getXRot());
+            stat("tf_teleport_undone");
+        }
         if (shift > 0) {
             tickShift(level);
             return;
@@ -240,6 +246,7 @@ public final class LichFightGoal extends Goal {
             lich.removeTag(LichRework.TAG_UNTOUCHABLE);
             if (phase == 2) {
                 lich.addTag(LichRework.TAG_P2);
+                anchor = lich.position();
             }
             cd = 20;
             helperCd = (int) n("helper_first", 60);
@@ -432,6 +439,7 @@ public final class LichFightGoal extends Goal {
         lich.setTeleportInvisibility(12);
         Vec3 p = points[jumpIdx];
         lich.snapTo(p.x, p.y, p.z, lich.getYRot(), lich.getXRot());
+        anchor = p;
         List<Lich> existing = new ArrayList<>(lich.getAllClones());
         for (int k = 0; k < cloneIdx.size(); k++) {
             Vec3 cp = points[cloneIdx.get(k)];
