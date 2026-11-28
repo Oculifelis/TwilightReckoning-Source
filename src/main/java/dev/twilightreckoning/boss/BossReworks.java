@@ -2,6 +2,7 @@ package dev.twilightreckoning.boss;
 
 import dev.twilightreckoning.TwilightReckoning;
 import dev.twilightreckoning.boss.lich.LichRework;
+import dev.twilightreckoning.boss.naga.NagaRework;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -20,6 +21,7 @@ public final class BossReworks {
 
     static {
         ALL.add(new LichRework());
+        ALL.add(new NagaRework());
     }
 
     private BossReworks() {}
