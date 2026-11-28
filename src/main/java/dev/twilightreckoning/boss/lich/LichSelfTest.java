@@ -10,6 +10,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import twilightforest.entity.boss.Lich;
@@ -21,6 +22,7 @@ public final class LichSelfTest {
     private static Lich lich;
     private static Pig bait;
     private static boolean done;
+    private static net.minecraft.server.level.ServerPlayer player;
     private static float healthBeforeHit;
 
     private LichSelfTest() {}
@@ -82,8 +84,23 @@ public final class LichSelfTest {
             lich.setShieldStrength(0);
             lich.setHealth(max * 0.6f);
         }
+        if (t == 300) {
+            player = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(new byte[] {7}), "trtest"));
+            player.snapTo(lich.getX() + 4, lich.getY(), lich.getZ(), 0, 0);
+            float before = lich.getHealth();
+            lich.invulnerableTime = 0;
+            lich.hurtServer(level, level.damageSources().playerAttack(player), 4.0f);
+            log("P1 player hit: before=" + before + " after=" + lich.getHealth());
+        }
+        if (t == 600) {
+            Vec3 at = lich.position();
+            lich.invulnerableTime = 0;
+            float before = lich.getHealth();
+            lich.hurtServer(level, level.damageSources().playerAttack(player), 4.0f);
+            log("P2 player hit: before=" + before + " after=" + lich.getHealth() + " moved=" + at.distanceTo(lich.position()) + " undone=" + stat("tf_teleport_undone"));
+        }
         if (t == 900) {
-            log("P2 shift2=" + stat("shift2") + " jump=" + stat("jump") + " clones=" + stat("clones") + " volley=" + stat("volley"));
+            log("P2 undone=" + stat("tf_teleport_undone") + " shift2=" + stat("shift2") + " jump=" + stat("jump") + " clones=" + stat("clones") + " volley=" + stat("volley"));
             lich.setHealth(max * 0.3f);
         }
         if (t == 1700) {
