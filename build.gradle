@@ -50,7 +50,7 @@ neoForge {
             gameDirectory = project.file('run-server')
             programArgument '--nogui'
             if (System.getenv('TR_SELFTEST')) {
-                jvmArgument '-Dtwilightreckoning.selftest=1'
+                jvmArgument '-Dtwilightreckoning.selftest=' + System.getenv('TR_SELFTEST')
             }
         }
         configureEach {

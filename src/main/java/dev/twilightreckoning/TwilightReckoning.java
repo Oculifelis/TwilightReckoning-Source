@@ -19,7 +19,11 @@ public final class TwilightReckoning {
         TRStructures.register(modBus);
         NeoForge.EVENT_BUS.register(BossReworks.class);
         if (System.getProperty("twilightreckoning.selftest") != null) {
-            NeoForge.EVENT_BUS.register(LichSelfTest.class);
+            if ("naga".equals(System.getProperty("twilightreckoning.selftest"))) {
+                NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.naga.NagaSelfTest.class);
+            } else {
+                NeoForge.EVENT_BUS.register(LichSelfTest.class);
+            }
         }
         boolean fundamentum = ModList.get().isLoaded("fundamentum");
         LOG.info("Twilight Reckoning loaded (Fundamentum extras {})", fundamentum ? "on" : "off");
