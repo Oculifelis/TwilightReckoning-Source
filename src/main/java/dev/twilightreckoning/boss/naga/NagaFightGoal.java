@@ -3,6 +3,9 @@ package dev.twilightreckoning.boss.naga;
 import dev.twilightreckoning.boss.BossTuning;
 import dev.twilightreckoning.boss.Telegraph;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -37,7 +40,8 @@ public final class NagaFightGoal extends Goal {
     private int cd = 40;
     private int biteCd;
     private boolean shed;
-    private boolean hitThisAct;
+    private final Set<UUID> hitThisAct = new HashSet<>();
+    private static final String BURROW_SURFACE = "TwilightReckoningBurrowSurface";
     private Vec3 dir = Vec3.ZERO;
     private Vec3 origin = Vec3.ZERO;
     private Vec3 spot = Vec3.ZERO;
@@ -48,6 +52,13 @@ public final class NagaFightGoal extends Goal {
 
     public NagaFightGoal(Naga naga) {
         this.naga = naga;
+        shed = naga.entityTags().contains(NagaRework.TAG_SHED);
+        if (naga.entityTags().contains(NagaRework.TAG_BURROWED)) {
+            groundY = naga.getPersistentData().getDoubleOr(BURROW_SURFACE, naga.getY() + n("burrow_depth", 3));
+            surface();
+        }
+        // Active goals are not restored across saves. Clear the protection from a saved windup.
+        naga.removeTag(NagaRework.TAG_UNTOUCHABLE);
         this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
@@ -77,6 +88,7 @@ public final class NagaFightGoal extends Goal {
     @Override
     public void stop() {
         surface();
+        naga.removeTag(NagaRework.TAG_UNTOUCHABLE);
         naga.setDazed(false);
         naga.setCharging(false);
         act = Act.NONE;
@@ -98,7 +110,7 @@ public final class NagaFightGoal extends Goal {
     private void begin(Act a) {
         act = a;
         t = 0;
-        hitThisAct = false;
+        hitThisAct.clear();
     }
 
     private void end() {
@@ -259,6 +271,7 @@ public final class NagaFightGoal extends Goal {
         }
         level.sendParticles(dirt(), naga.getX(), groundY + 0.2, naga.getZ(), 12, 1.2, 0.2, 1.2, 0.1);
         if (t >= total) {
+            naga.getPersistentData().putDouble(BURROW_SURFACE, groundY);
             naga.addTag(NagaRework.TAG_BURROWED);
             naga.addTag(NagaRework.TAG_UNTOUCHABLE);
             naga.noPhysics = true;
@@ -322,6 +335,8 @@ public final class NagaFightGoal extends Goal {
         if (naga.entityTags().contains(NagaRework.TAG_BURROWED)) {
             naga.removeTag(NagaRework.TAG_UNTOUCHABLE);
             naga.removeTag(NagaRework.TAG_BURROWED);
+            naga.getPersistentData().remove(BURROW_SURFACE);
+            naga.setDeltaMovement(Vec3.ZERO);
             naga.noPhysics = false;
             naga.setNoGravity(false);
             naga.snapTo(naga.getX(), groundY, naga.getZ(), naga.getYRot(), 0);
@@ -363,15 +378,16 @@ public final class NagaFightGoal extends Goal {
     }
 
     private void tickRing(ServerLevel level) {
-        double sweep = Math.PI * 2 - gapWidth();
-        ringAngle += n("ring_speed", 1.0) * speedMul() / ringRadius();
+        double endAngle = gapStart + Math.PI * 2;
+        double previous = ringAngle - (gapStart + gapWidth());
+        ringAngle = Math.min(endAngle, ringAngle + n("ring_speed", 1.0) * speedMul() / ringRadius());
         double done = ringAngle - (gapStart + gapWidth());
         Vec3 p = ringPoint(ringAngle);
         Vec3 tangent = new Vec3(-Math.sin(ringAngle), 0, Math.cos(ringAngle));
         naga.snapTo(p.x, p.y, p.z, (float) Math.toDegrees(Math.atan2(-tangent.x, tangent.z)), 0);
         naga.setDeltaMovement(Vec3.ZERO);
         for (ServerPlayer pl : level.players()) {
-            if (hitThisAct || pl.isSpectator() || pl.isCreative()) {
+            if (hitThisAct.contains(pl.getUUID()) || pl.isSpectator() || pl.isCreative()) {
                 continue;
             }
             double dx = pl.getX() - spot.x;
@@ -381,13 +397,13 @@ public final class NagaFightGoal extends Goal {
                 continue;
             }
             double rel = ((Math.atan2(dz, dx) - (gapStart + gapWidth())) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-            if (rel <= done && rel >= done - 0.9) {
+            if (rel <= done && rel >= previous) {
                 pl.hurtServer(level, naga.damageSources().mobAttack(naga), (float) n("ring_damage", 8));
-                hitThisAct = true;
+                hitThisAct.add(pl.getUUID());
                 stat("ring_hit");
             }
         }
-        if (done >= sweep) {
+        if (ringAngle >= endAngle) {
             stat("ring_done");
             begin(Act.DAZE);
         }
@@ -420,17 +436,13 @@ public final class NagaFightGoal extends Goal {
     // ---------------------------------------------------------------- shared
 
     private void hitPlayers(ServerLevel level, double damage) {
-        if (hitThisAct) {
-            return;
-        }
         AABB box = naga.getBoundingBox().inflate(0.4, 0.2, 0.4);
         for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, box)) {
-            if (p.isSpectator() || p.isCreative()) {
+            if (p.isSpectator() || p.isCreative() || !hitThisAct.add(p.getUUID())) {
                 continue;
             }
             p.hurtServer(level, naga.damageSources().mobAttack(naga), (float) damage);
             p.knockback(1.2, -dir.x, -dir.z);
-            hitThisAct = true;
             stat("charge_hit");
         }
     }

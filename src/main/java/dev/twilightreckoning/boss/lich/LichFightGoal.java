@@ -87,7 +87,11 @@ public final class LichFightGoal extends Goal {
     private Vec3 stormCenter = Vec3.ZERO;
     private List<BlockPos> candles = List.of();
     private double riseY;
+    private static final String CRYSTAL_ID = "TwilightReckoningPhylactery";
+    private static final String CRYSTAL_POS = "TwilightReckoningPhylacteryPos";
+    private static final String CRYSTAL_OWNER = "TwilightReckoningLich";
     private UUID crystalId;
+    private int crystalMissingTicks;
 
     public LichFightGoal(Lich lich) {
         this.lich = lich;
@@ -134,6 +138,10 @@ public final class LichFightGoal extends Goal {
     public void stop() {
         if (phase != SKULL) {
             strikes.clear();
+            if (act == Act.RISE) {
+                lich.removeTag(LichRework.TAG_UNTOUCHABLE);
+                lich.setNoGravity(false);
+            }
             act = Act.NONE;
             if (shift > 0) {
                 shift = 0;
@@ -646,7 +654,12 @@ public final class LichFightGoal extends Goal {
             }
             return;
         }
-        spawnPhylactery(level);
+        if (!spawnPhylactery(level)) {
+            lich.removeTag(LichRework.TAG_UNTOUCHABLE);
+            lich.setNoGravity(false);
+            end(40);
+            return;
+        }
         lich.addTag(LichRework.TAG_SKULL);
         phase = SKULL;
         act = Act.NONE;
@@ -654,7 +667,7 @@ public final class LichFightGoal extends Goal {
         stat("skull");
     }
 
-    private void spawnPhylactery(ServerLevel level) {
+    private boolean spawnPhylactery(ServerLevel level) {
         double dist = n("phylactery_distance", 7.0);
         Vec3 spot = null;
         int start = lich.getRandom().nextInt(8);
@@ -672,19 +685,40 @@ public final class LichFightGoal extends Goal {
         crystal.setShowBottom(false);
         crystal.setBeamTarget(lich.blockPosition());
         crystal.addTag(LichRework.TAG_PHYLACTERY);
-        level.addFreshEntity(crystal);
-        crystalId = crystal.getUUID();
+        crystal.getPersistentData().putString(CRYSTAL_OWNER, lich.getUUID().toString());
+        if (!level.addFreshEntity(crystal)) {
+            return false;
+        }
+        rememberCrystal(crystal);
         level.playSound(null, spot.x, spot.y, spot.z, TFSounds.SHIELD_ADD.get(), SoundSource.HOSTILE, 1.5f, 0.6f);
+        return true;
+    }
+
+    private void rememberCrystal(EndCrystal crystal) {
+        crystalId = crystal.getUUID();
+        lich.getPersistentData().putString(CRYSTAL_ID, crystalId.toString());
+        lich.getPersistentData().putLong(CRYSTAL_POS, crystal.blockPosition().asLong());
     }
 
     private EndCrystal findCrystal(ServerLevel level) {
-        if (crystalId != null && level.getEntity(crystalId) instanceof EndCrystal c && !c.isRemoved()) {
-            return c;
+        if (crystalId == null) {
+            String saved = lich.getPersistentData().getStringOr(CRYSTAL_ID, "");
+            if (!saved.isEmpty()) {
+                crystalId = UUID.fromString(saved);
+            }
         }
-        for (EndCrystal c : level.getEntitiesOfClass(EndCrystal.class, lich.getBoundingBox().inflate(40),
+        if (crystalId != null) {
+            return level.getEntity(crystalId) instanceof EndCrystal crystal && !crystal.isRemoved() ? crystal : null;
+        }
+        String owner = lich.getUUID().toString();
+        for (EndCrystal crystal : level.getEntitiesOfClass(EndCrystal.class, lich.getBoundingBox().inflate(40),
                 e -> !e.isRemoved() && e.entityTags().contains(LichRework.TAG_PHYLACTERY))) {
-            crystalId = c.getUUID();
-            return c;
+            String claimedBy = crystal.getPersistentData().getStringOr(CRYSTAL_OWNER, "");
+            if (owner.equals(claimedBy) || claimedBy.isEmpty() && lich.blockPosition().equals(crystal.getBeamTarget())) {
+                crystal.getPersistentData().putString(CRYSTAL_OWNER, owner);
+                rememberCrystal(crystal);
+                return crystal;
+            }
         }
         return null;
     }
@@ -695,9 +729,17 @@ public final class LichFightGoal extends Goal {
         lich.getNavigation().stop();
         EndCrystal crystal = findCrystal(level);
         if (crystal == null) {
-            endSkull(level);
+            if (lich.getPersistentData().contains(CRYSTAL_POS)
+                    && !level.hasChunkAt(BlockPos.of(lich.getPersistentData().getLongOr(CRYSTAL_POS, 0L)))) {
+                crystalMissingTicks = 0;
+                return;
+            }
+            if (++crystalMissingTicks >= 20) {
+                endSkull(level);
+            }
             return;
         }
+        crystalMissingTicks = 0;
         if (target != null) {
             lich.getLookControl().setLookAt(target, 30, 30);
         }

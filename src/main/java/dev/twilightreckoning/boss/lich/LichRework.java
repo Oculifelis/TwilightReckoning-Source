@@ -42,6 +42,10 @@ public final class LichRework implements BossRework<Lich> {
         if (lich.isShadowClone()) {
             lich.goalSelector.addGoal(1, new LichCloneGoal(lich));
         } else {
+            if (!lich.entityTags().contains(TAG_SKULL) && lich.removeTag(TAG_UNTOUCHABLE)) {
+                lich.setNoGravity(false);
+                lich.setTeleportInvisibility(0);
+            }
             lich.goalSelector.addGoal(1, new LichFightGoal(lich));
         }
         TwilightReckoning.LOG.info("Lich fight rework applied (clone: {})", lich.isShadowClone());
