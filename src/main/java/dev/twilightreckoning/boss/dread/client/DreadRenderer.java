@@ -1,38 +1,54 @@
 package dev.twilightreckoning.boss.dread.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import dev.twilightreckoning.TwilightReckoning;
 import dev.twilightreckoning.boss.dread.DreadEntity;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.layers.LivingEntityEmissiveLayer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
-import twilightforest.client.model.TFModelLayers;
-import twilightforest.client.model.entity.AdherentModel;
-import twilightforest.client.renderer.entity.AdherentRenderer;
+import net.minecraft.util.Mth;
 
-/**
- * Stand-in look for the Dread: Twilight Forest's robed adherent, scaled up. The real look replaces this one class
- * (and its registration in {@link DreadClient}); nothing else depends on it.
- */
-public class DreadRenderer extends HumanoidMobRenderer<DreadEntity, HumanoidRenderState, AdherentModel> {
-    private static final float SCALE = 1.7f;
+/** The castle colossus, with its runes, rune crown and eye drawn again unlit so they glow in the dark castle. */
+public class DreadRenderer extends MobRenderer<DreadEntity, DreadRenderState, DreadModel> {
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(TwilightReckoning.MOD_ID, "textures/entity/dread.png");
+    private static final Identifier GLOW = Identifier.fromNamespaceAndPath(TwilightReckoning.MOD_ID, "textures/entity/dread_glow.png");
 
-    public DreadRenderer(EntityRendererProvider.Context context) {
-        super(context, new AdherentModel(context.bakeLayer(TFModelLayers.ADHERENT)), 0.9f);
+    public DreadRenderer(EntityRendererProvider.Context ctx) {
+        super(ctx, new DreadModel(ctx.bakeLayer(DreadClient.LAYER)), 1.8F);
+        this.addLayer(new LivingEntityEmissiveLayer<>(this, s -> GLOW, (s, age) -> s.glow,
+            new DreadModel(ctx.bakeLayer(DreadClient.LAYER)), RenderTypes::eyes, false));
     }
 
     @Override
-    public HumanoidRenderState createRenderState() {
-        return new HumanoidRenderState();
+    public Identifier getTextureLocation(DreadRenderState s) {
+        return TEXTURE;
     }
 
     @Override
-    protected void scale(HumanoidRenderState state, PoseStack stack) {
-        stack.scale(SCALE, SCALE, SCALE);
+    public DreadRenderState createRenderState() {
+        return new DreadRenderState();
     }
 
     @Override
-    public Identifier getTextureLocation(HumanoidRenderState state) {
-        return AdherentRenderer.TEXTURE;
+    public void extractRenderState(DreadEntity e, DreadRenderState s, float pt) {
+        super.extractRenderState(e, s, pt);
+        s.anim = e.animClock.current();
+        s.prevAnim = e.animClock.previous();
+        s.animTime = e.animClock.time(e.tickCount, pt);
+        float glow = 0.7F + 0.12F * Mth.sin(s.ageInTicks * 0.1F);
+        switch (s.anim) {
+            // the runes brighten as each marked attack comes due
+            case DreadModel.SLAM -> glow += 0.3F * Mth.clamp(s.animTime / 26.0F, 0.0F, 1.0F);
+            case DreadModel.SWEEP_WARN, DreadModel.SWEEP, DreadModel.ROAR -> glow = 1.0F;
+            case DreadModel.DROP -> glow += 0.3F * Mth.clamp(s.animTime / 40.0F, 0.0F, 1.0F);
+            case DreadModel.PULSE -> glow = 0.6F + 0.4F * Mth.abs(Mth.sin(s.animTime * 0.25F));
+            default -> {
+            }
+        }
+        if (s.deathTime > 0.0F) {
+            glow *= Mth.clamp(1.0F - s.deathTime / 20.0F, 0.0F, 1.0F);
+        }
+        s.glow = Mth.clamp(glow, 0.0F, 1.0F);
     }
 }

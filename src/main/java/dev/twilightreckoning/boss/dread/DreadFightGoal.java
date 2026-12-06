@@ -107,6 +107,7 @@ public final class DreadFightGoal extends Goal {
     /** Rune colours of the four anchors: pink, blue, yellow, violet, like the castle's rune bricks. */
     private static final int[] RUNE_COLORS = {0xE36FB4, 0x4F86E0, 0xE8C84A, 0x9A5FD6};
 
+    /** Order is synced to the client as the move number; the model's poses read it, so add new moves at the end. */
     private enum Act { NONE, SLAM_WARN, SWEEP_WARN, SWEEP, DROP_WARN, PULSE_WARN, ROAR, RECOVER }
 
     /** A marked strip of floor a chain lashes along once its warning runs out. */
@@ -227,6 +228,7 @@ public final class DreadFightGoal extends Goal {
         pendingLashes.clear();
         act = Act.NONE;
         actNow = "NONE";
+        boss.setAnim(0);
     }
 
     private boolean expert(ServerLevel level) {
@@ -245,6 +247,7 @@ public final class DreadFightGoal extends Goal {
     private void begin(Act a) {
         act = a;
         actNow = a.name();
+        boss.setAnim(a.ordinal());
         t = 0;
         hitThisAct.clear();
     }
@@ -252,6 +255,7 @@ public final class DreadFightGoal extends Goal {
     private void endAct(int cooldown) {
         act = Act.NONE;
         actNow = "NONE";
+        boss.setAnim(0);
         cd = cooldown;
     }
 
