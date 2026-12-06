@@ -18,11 +18,14 @@ public final class TwilightReckoning {
     public TwilightReckoning(IEventBus modBus) {
         TRStructures.register(modBus);
         NeoForge.EVENT_BUS.register(BossReworks.class);
+        NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.hydra.HydraRework.class);
         if (System.getProperty("twilightreckoning.selftest") != null) {
             if ("naga".equals(System.getProperty("twilightreckoning.selftest"))) {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.naga.NagaSelfTest.class);
             } else if ("minoshroom".equals(System.getProperty("twilightreckoning.selftest"))) {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.minoshroom.MinoshroomSelfTest.class);
+            } else if ("hydra".equals(System.getProperty("twilightreckoning.selftest"))) {
+                NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.hydra.HydraSelfTest.class);
             } else {
                 NeoForge.EVENT_BUS.register(LichSelfTest.class);
             }
