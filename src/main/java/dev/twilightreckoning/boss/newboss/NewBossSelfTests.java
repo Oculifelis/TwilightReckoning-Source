@@ -10,6 +10,7 @@ public final class NewBossSelfTests {
     public static boolean register(String name) {
         Class<?> test = switch (name) {
             case "keeper" -> dev.twilightreckoning.boss.keeper.KeeperSelfTest.class;
+            case "thorn" -> dev.twilightreckoning.boss.thorn.ThornSelfTest.class;
             default -> null;
         };
         if (test == null) {
