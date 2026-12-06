@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightforest:ur_ghast"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/ur_ghast",
+  "xp": false
+}

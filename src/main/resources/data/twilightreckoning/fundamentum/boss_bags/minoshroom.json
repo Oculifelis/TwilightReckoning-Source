@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightforest:minoshroom"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/minoshroom",
+  "xp": false
+}

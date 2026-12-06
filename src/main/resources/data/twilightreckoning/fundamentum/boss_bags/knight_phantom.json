@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightforest:knight_phantom"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/knight_phantom",
+  "xp": false
+}

@@ -33,6 +33,8 @@ public final class TwilightReckoning {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.urghast.UrGhastSelfTest.class);
             } else if ("alpha_yeti".equals(System.getProperty("twilightreckoning.selftest"))) {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.alphayeti.AlphaYetiSelfTest.class);
+            } else if ("lootbag".equals(System.getProperty("twilightreckoning.selftest"))) {
+                NeoForge.EVENT_BUS.register(dev.twilightreckoning.compat.LootBagSelfTest.class);
             } else if ("snow_queen".equals(System.getProperty("twilightreckoning.selftest"))) {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.snowqueen.SnowQueenSelfTest.class);
             } else {
@@ -40,6 +42,10 @@ public final class TwilightReckoning {
             }
         }
         boolean fundamentum = ModList.get().isLoaded("fundamentum");
+        if (fundamentum) {
+            // Kept behind the check: the class names Fundamentum types, which are missing without it.
+            dev.twilightreckoning.compat.FundamentumBags.register();
+        }
         LOG.info("Twilight Reckoning loaded (Fundamentum extras {})", fundamentum ? "on" : "off");
     }
 }

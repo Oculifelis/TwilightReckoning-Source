@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightforest:hydra"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/hydra",
+  "xp": false
+}
