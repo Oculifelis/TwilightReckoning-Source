@@ -27,6 +27,7 @@ public final class BossReworks {
         ALL.add(new dev.twilightreckoning.boss.knightphantom.KnightPhantomRework());
         ALL.add(new dev.twilightreckoning.boss.urghast.UrGhastRework());
         ALL.add(new dev.twilightreckoning.boss.alphayeti.AlphaYetiRework());
+        ALL.add(new dev.twilightreckoning.boss.snowqueen.SnowQueenRework());
     }
 
     private BossReworks() {}
