@@ -51,5 +51,8 @@
   "ring_max": 9.0,
   "ring_width": 2.0,
   "dark_lash_count": 3,
-  "dark_lash_spread": 30
+  "dark_lash_spread": 30,
+  "spawner_range": 9,
+  "spawner_block": "twilightforest:final_boss_boss_spawner",
+  "stand_in_tag": "final_castle_wip"
 }
