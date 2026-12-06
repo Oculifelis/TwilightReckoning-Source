@@ -25,7 +25,7 @@ import twilightforest.entity.boss.BaseTFBoss;
  * imports.
  *
  * <p>Which bosses get a bag, the bag item and what it holds are data: {@code data/twilightreckoning/fundamentum/boss_bags/}
- * names each boss and its table under {@code data/twilightreckoning/loot_table/boss_bag/}. Fundamentum's own handling would
+ * names each boss (Twilight Forest's and this mod's own) and its table under {@code data/twilightreckoning/loot_table/boss_bag/}. Fundamentum's own handling would
  * put the boss's loot into the bag; here the bag comes on top. The bags are left before Fundamentum looks at the drops, so
  * it sees them as already left and keeps its hands off Twilight Forest's loot and XP.
  */
@@ -48,7 +48,7 @@ public final class FundamentumBags {
 
     private static boolean isOurs(Entity e) {
         Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
-        return "twilightforest".equals(id.getNamespace());
+        return "twilightforest".equals(id.getNamespace()) || TwilightReckoning.MOD_ID.equals(id.getNamespace());
     }
 
     /** Whether Twilight Forest itself counts this death for loot (shadow clones and early Knight Phantoms do not). */

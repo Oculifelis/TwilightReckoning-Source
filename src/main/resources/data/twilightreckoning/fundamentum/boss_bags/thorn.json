@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightreckoning:thorn"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/thorn",
+  "xp": false
+}
