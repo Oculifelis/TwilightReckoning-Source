@@ -20,6 +20,8 @@ public final class TwilightReckoning {
         NeoForge.EVENT_BUS.register(BossReworks.class);
         NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.hydra.HydraRework.class);
         NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.snowqueen.SnowQueenRework.class);
+        dev.twilightreckoning.registry.TREntities.register(modBus);
+        NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.dread.DreadRework.class);
         if (System.getProperty("twilightreckoning.selftest") != null) {
             if ("naga".equals(System.getProperty("twilightreckoning.selftest"))) {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.naga.NagaSelfTest.class);
@@ -37,6 +39,8 @@ public final class TwilightReckoning {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.compat.LootBagSelfTest.class);
             } else if ("snow_queen".equals(System.getProperty("twilightreckoning.selftest"))) {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.snowqueen.SnowQueenSelfTest.class);
+            } else if ("dread".equals(System.getProperty("twilightreckoning.selftest"))) {
+                NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.dread.DreadSelfTest.class);
             } else {
                 NeoForge.EVENT_BUS.register(LichSelfTest.class);
             }
