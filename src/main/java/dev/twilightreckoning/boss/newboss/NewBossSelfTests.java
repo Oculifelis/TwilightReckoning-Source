@@ -16,6 +16,8 @@ public final class NewBossSelfTests {
             case "keeper_spawn" -> dev.twilightreckoning.boss.keeper.KeeperSpawnSelfTest.class;
             case "thorn_spawn" -> new ArenaSpawnSelfTest("THORNSPAWN", dev.twilightreckoning.boss.thorn.ThornEntity.NAME, "thorn_arena",
                     "twilightforest:thornlands", "twilightforest:brown_thorns", 200, 400, 0.95);
+            case "bog_brute_spawn" -> new ArenaSpawnSelfTest("BOGBRUTESPAWN", dev.twilightreckoning.boss.bogbrute.BogBruteEntity.NAME,
+                    "sunken_bog_ruin", "twilightforest:fire_swamp", "twilightforest:fire_jet", 4, 4, 0.9);
             default -> null;
         };
         if (test == null) {
