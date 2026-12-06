@@ -1,6 +1,7 @@
 package dev.twilightreckoning.boss.newboss;
 
 import dev.twilightreckoning.TwilightReckoning;
+import dev.twilightreckoning.boss.bogbrute.BogBruteEntity;
 import dev.twilightreckoning.boss.keeper.KeeperEntity;
 import dev.twilightreckoning.boss.thorn.ThornEntity;
 import net.minecraft.core.registries.Registries;
@@ -18,6 +19,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class TRNewBosses {
     public static EntityType<KeeperEntity> KEEPER;
     public static EntityType<ThornEntity> THORN;
+    public static EntityType<BogBruteEntity> BOG_BRUTE;
 
     private TRNewBosses() {}
 
@@ -36,6 +38,10 @@ public final class TRNewBosses {
             THORN = EntityType.Builder.of(ThornEntity::new, MobCategory.MONSTER)
                     .sized(0.8f, 2.2f).eyeHeight(1.9f).clientTrackingRange(10).fireImmune().build(thorn);
             helper.register(thorn.identifier(), THORN);
+            ResourceKey<EntityType<?>> brute = key("bog_brute");
+            BOG_BRUTE = EntityType.Builder.of(BogBruteEntity::new, MobCategory.MONSTER)
+                    .sized(1.4f, 3.6f).eyeHeight(3.1f).clientTrackingRange(10).fireImmune().build(brute);
+            helper.register(brute.identifier(), BOG_BRUTE);
         });
     }
 
@@ -43,5 +49,6 @@ public final class TRNewBosses {
     public static void attributes(EntityAttributeCreationEvent event) {
         event.put(KEEPER, KeeperEntity.attributes().build());
         event.put(THORN, ThornEntity.attributes().build());
+        event.put(BOG_BRUTE, BogBruteEntity.attributes().build());
     }
 }
