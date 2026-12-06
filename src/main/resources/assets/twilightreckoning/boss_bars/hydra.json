@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightforest.hydra"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/hydra_frame.png",
+  "width": 242,
+  "height": 42,
+  "fill": "twilightreckoning:textures/gui/boss_bar/hydra_fill.png",
+  "fill_x": 30,
+  "fill_y": 20,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#f8d8a0"
+}

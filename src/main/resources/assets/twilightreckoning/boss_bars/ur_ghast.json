@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightforest.ur_ghast"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/ur_ghast_frame.png",
+  "width": 238,
+  "height": 44,
+  "fill": "twilightreckoning:textures/gui/boss_bar/ur_ghast_fill.png",
+  "fill_x": 28,
+  "fill_y": 17,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#f2c4bc"
+}

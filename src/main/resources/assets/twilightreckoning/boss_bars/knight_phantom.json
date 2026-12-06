@@ -1,0 +1,15 @@
+{
+  "bar_names": [
+    "entity.twilightforest.knight_phantom",
+    "entity.twilightforest.knight_phantom.plural"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/knight_phantom_frame.png",
+  "width": 238,
+  "height": 42,
+  "fill": "twilightreckoning:textures/gui/boss_bar/knight_phantom_fill.png",
+  "fill_x": 28,
+  "fill_y": 20,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#d6f0b0"
+}

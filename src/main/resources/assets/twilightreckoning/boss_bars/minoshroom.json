@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightforest.minoshroom"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/minoshroom_frame.png",
+  "width": 238,
+  "height": 40,
+  "fill": "twilightreckoning:textures/gui/boss_bar/minoshroom_fill.png",
+  "fill_x": 28,
+  "fill_y": 20,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#f0b4a0"
+}

@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightforest.lich"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/lich_frame.png",
+  "width": 230,
+  "height": 40,
+  "fill": "twilightreckoning:textures/gui/boss_bar/lich_fill.png",
+  "fill_x": 24,
+  "fill_y": 20,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#d9b8f0"
+}

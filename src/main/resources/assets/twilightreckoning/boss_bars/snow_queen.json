@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightforest.snow_queen"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/snow_queen_frame.png",
+  "width": 242,
+  "height": 46,
+  "fill": "twilightreckoning:textures/gui/boss_bar/snow_queen_fill.png",
+  "fill_x": 30,
+  "fill_y": 24,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#e6f0ff"
+}
