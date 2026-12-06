@@ -34,7 +34,10 @@ dependencies {
     localRuntime files(twilightJar)
     // Fundamentum is optional for this mod: only touched from dev.twilightreckoning.compat when it is loaded.
     compileOnly files(fundamentumJar)
-    localRuntime files(fundamentumJar)
+    // TR_NO_FUNDAMENTUM=1 leaves it out of the dev runs, to check the mod loads without it.
+    if (!System.getenv('TR_NO_FUNDAMENTUM')) {
+        localRuntime files(fundamentumJar)
+    }
     localRuntime fileTree('libs/extra') { include '*.jar' }
 }
 

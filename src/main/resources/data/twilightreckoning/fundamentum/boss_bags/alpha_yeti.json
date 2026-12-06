@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightforest:alpha_yeti"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/alpha_yeti",
+  "xp": false
+}

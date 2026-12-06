@@ -1,0 +1,176 @@
+package dev.twilightreckoning.compat;
+
+import com.mojang.authlib.GameProfile;
+import dev.twilightreckoning.TwilightReckoning;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * Headless check of the boss bags. Only registered with TR_SELFTEST=lootbag. Logs "BAGTEST" lines. Names no Fundamentum
+ * class, so it runs the same with Fundamentum missing (and then expects no bag).
+ */
+public final class LootBagSelfTest {
+    private static final String[] BOSSES = {"lich", "naga", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti", "snow_queen"};
+    private static final Identifier BAG = Identifier.fromNamespaceAndPath("fundamentum", "boss_bag");
+
+    private static int tick;
+    private static boolean done;
+    private static boolean fundamentum;
+    private static LivingEntity boss;
+    private static ServerPlayer player;
+    private static BlockPos at;
+    private static int deadAt = -1;
+    private static boolean fail;
+
+    private LootBagSelfTest() {}
+
+    private static void log(String s) {
+        TwilightReckoning.LOG.info("BAGTEST {}", s);
+    }
+
+    @SubscribeEvent
+    public static void onTick(ServerTickEvent.Post event) {
+        if (done) {
+            return;
+        }
+        MinecraftServer server = event.getServer();
+        ServerLevel level = server.getLevel(Level.OVERWORLD);
+        if (level == null) {
+            return;
+        }
+        tick++;
+        if (tick == 60) {
+            setUp(server, level);
+            return;
+        }
+        if (boss == null) {
+            return;
+        }
+        int t = tick - 60;
+        if (t == 20) {
+            boss.setHealth(1.0f);
+            boss.invulnerableTime = 0;
+            boss.hurtServer(level, level.damageSources().playerAttack(player), 50.0f);
+            log("hit to kill: alive=" + boss.isAlive() + " health=" + boss.getHealth());
+        }
+        if (t == 30 && !boss.isDeadOrDying()) {
+            log("still alive after the hit, calling die()");
+            boss.die(level.damageSources().playerAttack(player));
+        }
+        if (deadAt < 0 && boss.isDeadOrDying()) {
+            deadAt = t;
+        }
+        if (t == 400) {
+            report(level);
+            done = true;
+            server.halt(false);
+        }
+    }
+
+    private static void setUp(MinecraftServer server, ServerLevel level) {
+        fundamentum = ModList.get().isLoaded("fundamentum");
+        log("fundamentum=" + fundamentum);
+        server.setDifficulty(Difficulty.HARD, true);
+        BlockPos spawn = level.getRespawnData().pos();
+        level.getChunk(spawn);
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                level.setChunkForced((spawn.getX() >> 4) + dx, (spawn.getZ() >> 4) + dz, true);
+            }
+        }
+        int fy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.getX(), spawn.getZ());
+        at = new BlockPos(spawn.getX(), fy, spawn.getZ());
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -12; dz <= 12; dz++) {
+                level.setBlockAndUpdate(at.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy < 8; dy++) {
+                    level.setBlockAndUpdate(at.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        player = FakePlayerFactory.get(level, new GameProfile(UUID.nameUUIDFromBytes(new byte[] {42}), "trbag"));
+        player.getAbilities().invulnerable = false;
+        player.snapTo(at.getX() + 4.5, at.getY(), at.getZ() + 0.5, 0, 0);
+
+        if (fundamentum) {
+            for (String b : BOSSES) {
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath("twilightforest", b));
+                boolean has = FundamentumBags.hasBag(type);
+                List<ItemStack> got = new ArrayList<>();
+                try {
+                    got = FundamentumBags.roll(level, player, type);
+                } catch (RuntimeException e) {
+                    log("roll " + b + " threw " + e);
+                }
+                if (!has || got.isEmpty()) {
+                    fail = true;
+                }
+                log("roll " + b + " entry=" + has + " items=" + got.size() + " " + got);
+            }
+        }
+
+        EntityType<?> mino = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath("twilightforest", "minoshroom"));
+        boss = (LivingEntity) mino.create(level, EntitySpawnReason.COMMAND);
+        boss.snapTo(at.getX() - 3.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        level.addFreshEntity(boss);
+        log("spawned minoshroom at " + at);
+    }
+
+    private static void report(ServerLevel level) {
+        AABB box = new AABB(at).inflate(16);
+        int bags = 0;
+        int other = 0;
+        List<String> names = new ArrayList<>();
+        for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, box)) {
+            Identifier id = BuiltInRegistries.ITEM.getKey(e.getItem().getItem());
+            if (BAG.equals(id)) {
+                bags += e.getItem().getCount();
+                names.add("bag[" + e.getItem().getHoverName().getString() + "]");
+            } else {
+                other += e.getItem().getCount();
+                names.add(id.toString() + "x" + e.getItem().getCount());
+            }
+        }
+        // Twilight Forest puts boss loot into a container where the boss fell.
+        int containers = 0;
+        int containerItems = 0;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-12, -2, -12), at.offset(12, 8, 12))) {
+            BlockEntity be = level.getBlockEntity(p);
+            if (be instanceof Container c) {
+                containers++;
+                for (int i = 0; i < c.getContainerSize(); i++) {
+                    containerItems += c.getItem(i).isEmpty() ? 0 : c.getItem(i).getCount();
+                }
+            }
+        }
+        boolean bagOk = fundamentum ? bags == 1 : bags == 0;
+        boolean tfOk = containerItems > 0 || other > 0;
+        log("dead=" + boss.isDeadOrDying() + " deadAt=" + deadAt + " bags=" + bags + " looseItems=" + other
+                + " containers=" + containers + " containerItems=" + containerItems + " seen=" + names);
+        log("RESULT " + (bagOk && tfOk && !fail ? "PASS" : "FAIL") + " fundamentum=" + fundamentum + " bagOk=" + bagOk + " tfLootOk=" + tfOk
+                + " rollsOk=" + !fail);
+    }
+}

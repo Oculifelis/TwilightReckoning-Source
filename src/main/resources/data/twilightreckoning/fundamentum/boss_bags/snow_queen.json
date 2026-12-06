@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightforest:snow_queen"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/snow_queen",
+  "xp": false
+}

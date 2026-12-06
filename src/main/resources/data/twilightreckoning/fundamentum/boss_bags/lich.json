@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightforest:lich"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/lich",
+  "xp": false
+}

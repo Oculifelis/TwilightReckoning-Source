@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightforest:naga"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/naga",
+  "xp": false
+}
