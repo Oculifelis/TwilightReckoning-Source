@@ -45,6 +45,7 @@ public final class StructureBossSpawns {
     static {
         ENTRIES.add(new Entry(dev.twilightreckoning.boss.keeper.KeeperEntity.NAME, structures("keeper_structures"), () -> TRNewBosses.KEEPER));
         ENTRIES.add(new Entry(dev.twilightreckoning.boss.thorn.ThornEntity.NAME, structures("thorn_structures"), () -> TRNewBosses.THORN));
+        ENTRIES.add(new Entry(dev.twilightreckoning.boss.bogbrute.BogBruteEntity.NAME, structures("bog_brute_structures"), () -> TRNewBosses.BOG_BRUTE));
     }
 
     private StructureBossSpawns() {}

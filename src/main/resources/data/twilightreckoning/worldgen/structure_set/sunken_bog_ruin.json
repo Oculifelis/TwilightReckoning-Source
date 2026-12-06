@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "type": "twilightforest:avoid_landmark_grid",
+    "salt": 882140653,
+    "separation": 12,
+    "spacing": 32,
+    "spread_type": "linear"
+  },
+  "structures": [
+    {
+      "structure": "twilightreckoning:sunken_bog_ruin",
+      "weight": 1
+    }
+  ]
+}
