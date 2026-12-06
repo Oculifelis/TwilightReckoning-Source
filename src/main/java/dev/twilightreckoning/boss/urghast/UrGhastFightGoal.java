@@ -532,8 +532,8 @@ public final class UrGhastFightGoal extends Goal {
                 double half = n("lane_half_length", 20);
                 double ang = boss.getRandom().nextDouble() * Math.PI;
                 for (int i = 0; i < count; i++) {
-                    double ai = ang + i * Math.PI / 2;
-                    Vec3 d = new Vec3(Math.cos(ai), 0, Math.sin(ai));
+                    double laneAng = ang + i * Math.PI / 2;
+                    Vec3 d = new Vec3(Math.cos(laneAng), 0, Math.sin(laneAng));
                     lanes.add(d);
                     laneStarts.add(tp.subtract(d.scale(half)));
                 }
