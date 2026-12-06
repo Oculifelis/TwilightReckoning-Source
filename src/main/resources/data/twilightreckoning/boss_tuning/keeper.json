@@ -35,5 +35,6 @@
   "scream_blind_ticks": 60,
   "dark_at": 0.35,
   "dark_radius": 28,
-  "altar_reach": 2.5
+  "altar_reach": 2.5,
+  "structure_spot_search": 12
 }

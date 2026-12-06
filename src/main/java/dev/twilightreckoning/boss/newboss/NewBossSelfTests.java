@@ -13,6 +13,7 @@ public final class NewBossSelfTests {
             case "thorn" -> dev.twilightreckoning.boss.thorn.ThornSelfTest.class;
             case "bog_brute" -> dev.twilightreckoning.boss.bogbrute.BogBruteSelfTest.class;
             case "dread_spawn" -> dev.twilightreckoning.boss.dread.DreadSpawnSelfTest.class;
+            case "keeper_spawn" -> dev.twilightreckoning.boss.keeper.KeeperSpawnSelfTest.class;
             default -> null;
         };
         if (test == null) {
