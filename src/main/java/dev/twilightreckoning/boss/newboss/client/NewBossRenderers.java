@@ -16,5 +16,6 @@ public final class NewBossRenderers {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(TRNewBosses.KEEPER, KeeperRenderer::new);
         event.registerEntityRenderer(TRNewBosses.THORN, ThornRenderer::new);
+        event.registerEntityRenderer(TRNewBosses.BOG_BRUTE, BogBruteRenderer::new);
     }
 }

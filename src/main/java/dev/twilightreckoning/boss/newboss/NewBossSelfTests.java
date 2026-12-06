@@ -11,6 +11,7 @@ public final class NewBossSelfTests {
         Class<?> test = switch (name) {
             case "keeper" -> dev.twilightreckoning.boss.keeper.KeeperSelfTest.class;
             case "thorn" -> dev.twilightreckoning.boss.thorn.ThornSelfTest.class;
+            case "bog_brute" -> dev.twilightreckoning.boss.bogbrute.BogBruteSelfTest.class;
             default -> null;
         };
         if (test == null) {
