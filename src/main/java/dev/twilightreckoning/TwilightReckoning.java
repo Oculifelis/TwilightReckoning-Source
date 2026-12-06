@@ -41,6 +41,8 @@ public final class TwilightReckoning {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.snowqueen.SnowQueenSelfTest.class);
             } else if ("dread".equals(System.getProperty("twilightreckoning.selftest"))) {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.dread.DreadSelfTest.class);
+            } else if (dev.twilightreckoning.boss.newboss.NewBossSelfTests.register(System.getProperty("twilightreckoning.selftest"))) {
+                LOG.info("New boss self-test registered");
             } else {
                 NeoForge.EVENT_BUS.register(LichSelfTest.class);
             }

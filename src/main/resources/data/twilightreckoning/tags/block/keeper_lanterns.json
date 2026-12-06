@@ -1,0 +1,8 @@
+{
+  "values": [
+    "minecraft:jack_o_lantern",
+    "minecraft:lantern",
+    "minecraft:soul_lantern",
+    { "id": "twilightforest:firefly_jar", "required": false }
+  ]
+}
