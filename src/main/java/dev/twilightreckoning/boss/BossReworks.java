@@ -23,6 +23,7 @@ public final class BossReworks {
         ALL.add(new LichRework());
         ALL.add(new NagaRework());
         ALL.add(new dev.twilightreckoning.boss.minoshroom.MinoshroomRework());
+        ALL.add(new dev.twilightreckoning.boss.hydra.HydraRework());
     }
 
     private BossReworks() {}
