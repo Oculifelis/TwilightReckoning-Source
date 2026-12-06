@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightreckoning.dread"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/dread_frame.png",
+  "width": 238,
+  "height": 44,
+  "fill": "twilightreckoning:textures/gui/boss_bar/dread_fill.png",
+  "fill_x": 28,
+  "fill_y": 21,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#d9c8ff"
+}

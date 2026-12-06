@@ -1,4 +1,4 @@
-"""Boss bar art for the eight reworked Twilight Forest bosses.
+"""Boss bar art for the eight reworked Twilight Forest bosses and the four Twilight Reckoning bosses.
 
 Per boss this writes <boss>_frame.png (the frame, FRAMES copies stacked top to bottom) and <boss>_fill.png (the
 182 x 5 fill, FRAMES copies stacked), plus assets/twilightreckoning/boss_bars/<boss>.json, which the client reads.
@@ -983,6 +983,612 @@ def snow_queen_fill(f):
     return cv.image()
 
 
+# ---------------------------------------------------------------- the four Twilight Reckoning bosses
+# Palettes follow each boss's own model skin (tools/bossmodels/<boss>.py).
+
+DSTONE = ramp("#15141d", "#201d2a", "#2d2a38", "#3d3948", "#4f4a5a", "#666070", "#837a86", "#a5999c")
+DIRON = ramp("#141519", "#1f2026", "#2b2d34", "#3a3c44", "#4c4f57", "#62656c", "#7c7e83", "#9a9a9a", "#bbb8b1")
+DRUNES = [ramp(*c) for c in (("#2a1a40", "#6b34b0", "#a25ef0", "#c98cff", "#f0dcff"),
+                             ("#3a1228", "#a8306e", "#e05aa4", "#ff8ad2", "#ffdcf0"),
+                             ("#14243e", "#2a5ea8", "#5a92d8", "#8cc4ff", "#dcefff"),
+                             ("#3a2a0e", "#a87a1e", "#e0aa3a", "#ffe08a", "#fff6d4"))]
+DVIOL = ramp("#140b24", "#251444", "#3c2270", "#5a35a0", "#7d52cc", "#9d78e4", "#c3a8f4", "#ebe0ff")
+KBARK = ramp("#1b1714", "#2e2824", "#3e3631", "#4f463f", "#605650", "#71665b", "#8a7f70", "#a69b88")
+KLEAF = ramp("#0f1c0b", "#1a3113", "#244519", "#305b23", "#3b6a2c", "#4a8539", "#569243", "#6da25e", "#93bd6a")
+KMOSS = ramp("#373c31", "#4b5143", "#5f6655", "#6f7563", "#858b76", "#9ba08a", "#b0b49d", "#c8cbb4")
+KAMB = ramp("#3a1a08", "#7a3a10", "#b25012", "#d9700f", "#ff8a1f", "#ffb347", "#ffd27a", "#ffeec4")
+TBRAM = ramp("#0e150c", "#16200f", "#1f2d15", "#283a1b", "#324721", "#3f5628", "#4e6731", "#637b3f", "#7f9455")
+TBARK = ramp("#1c130b", "#2a1c11", "#3b2818", "#4d3621", "#5f442b", "#725535", "#866845", "#9f8058", "#bc9e72")
+TTHORN = ramp("#3a3224", "#544935", "#6f6248", "#8c7d5e", "#a99a76", "#c2b48e", "#d8cba6", "#e8dfc0", "#f6f0dc")
+THEART = ramp("#3d0717", "#5e0c22", "#86142f", "#ad1f3d", "#d1304f", "#e85068", "#f57a8c", "#ffa9b6", "#ffd9df")
+TSPIRIT = ramp("#12382f", "#1b5243", "#24705a", "#2f8f71", "#45b08b", "#6cd0a8", "#9be6c4", "#c8f5de", "#f0fff7")
+BFLESH = ramp("#1f2924", "#2d3a2f", "#3e4d3a", "#526245", "#677752", "#7e8c61", "#9aa576", "#bcc495")
+BPATCH = ramp("#251b17", "#362821", "#4a372e", "#5e473c", "#73594b", "#87695a", "#9a7c6c", "#b29484", "#ccae9e")
+BPALE = ramp("#2a303a", "#3b4350", "#4e5866", "#626d7c", "#788392", "#8e99a7", "#a7b1bd")
+BROT = ramp("#12160d", "#1b2113", "#252d19", "#303a20", "#3b4727", "#485530", "#56633a", "#677548", "#7e8b5d")
+BWEED = ramp("#0f170b", "#172310", "#203016", "#2a3e1c", "#344c22", "#405b2a", "#4e6b33", "#5f7d3f", "#77944f")
+BRUST = ramp("#24120a", "#3a1d0e", "#552a14", "#6f381c", "#8a4a26", "#a35e33", "#bd7a48")
+BILE = ramp("#1b2410", "#2c3a14", "#435a1a", "#5f7d22", "#7f9e2c", "#a8bf35", "#d0e05f", "#f0f7a6")
+STITCH, STITCH_L = hexc("#17120e"), hexc("#4a3c30")
+THREAD = ramp("#3a2e22", "#6e5c44", "#a08a66", "#c8b48c")
+
+# 3 x 3 rune glyphs carved into the Dread's bricks
+GLYPHS = ["x.x/.x./x.x", ".x./xxx/.x.", "xx./.x./.xx", "x../xx./x.x", "x.x/xxx/..x", ".xx/x../.xx", "xxx/.x./x.x", "x../x.x/xxx"]
+
+
+def glyph_mask(cv, gi, x0, y0):
+    rows = GLYPHS[gi % len(GLYPHS)].split("/")
+    m = np.zeros((cv.h, cv.w), bool)
+    for dy, row in enumerate(rows):
+        for dx, ch in enumerate(row):
+            if ch == "x" and 0 <= y0 + dy < cv.h and 0 <= x0 + dx < cv.w:
+                m[y0 + dy, x0 + dx] = True
+    return m
+
+
+def halo(cv, mask, col, alpha):
+    """Soft glow round mask: see-through pixels of col on the empty pixels next to it."""
+    ring = (shift(mask, 1, 0) | shift(mask, -1, 0) | shift(mask, 0, 1) | shift(mask, 0, -1)) & ~mask
+    ring &= cv.px[:, :, 3] == 0
+    c = np.array(col, dtype=np.int32).copy()
+    c[3] = alpha
+    cv.px[ring] = c
+
+
+# ---------------------------------------------------------------- Dread
+# Final Castle brick with runes carved into every block; the runes light in turn in the Dread's four colours. A ring of
+# rune tablets turns over the centre round a violet core, chains hang in swags under the bar, and rune-stone pillars with
+# shackles close the ends.
+
+def dread(f):
+    W, H, FX, FY = 238, 44, 28, 21
+    cv = Canvas(W, H)
+    yy, xx = cv.yy, cv.xx
+    cx = (W - 1) / 2
+    ph = 2 * math.pi * f / FRAMES
+    ring_y = FY - 13
+
+    RX, RY = 24, 4
+
+    def tablets(front):
+        for k in range(8):
+            a = ph / 8 + k * 2 * math.pi / 8
+            if (math.sin(a) >= 0) != front:
+                continue
+            tx = int(round(cx + RX * math.cos(a)))
+            ty = int(round(ring_y + RY * math.sin(a)))
+            m = cv.rect(tx - 1, ty - 2, tx + 2, ty + 3)
+            cv.shade(m, DSTONE, 0.6 if front else 0.32, None, 0, 0.22)
+            cv.outline(m, hexc("#0a0910"), DSTONE[3] if front else DSTONE[1])
+            rr = DRUNES[k % 4]
+            glow = 0.5 + 0.5 * math.cos(ph * 2 - k * math.pi / 2)
+            cv.put(tx, ty - 1, rr[2 + int(glow * 2)] if front else rr[1])
+            cv.put(tx, ty + 1, rr[1 + int(glow * 2)] if front else rr[0])
+
+    # the glowing ring the tablets ride on: back half behind them, front half over them
+    ring = np.zeros((H, W), bool)
+    for a in np.linspace(0, 2 * math.pi, 500):
+        x, y = int(round(cx + RX * math.cos(a))), int(round(ring_y + RY * math.sin(a)))
+        if 0 <= x < W and 0 <= y < H:
+            ring[y, x] = True
+    back = ring & (yy < ring_y)
+    front_ring = ring & ~back
+    halo(cv, ring, DVIOL[5], 45)
+    run = 0.5 + 0.5 * np.cos(np.arctan2((yy - ring_y) / RY, (xx - cx) / RX) * 2 - ph * 2)
+    cv.paint(back, DVIOL, 0.3 + 0.15 * run)
+    tablets(False)
+
+    # chains in two swags under the bar, from the pillars to a ring at the centre
+    anchor_y = FY + FILL_H + 6
+    chain = {}
+    for k, (xa, xb) in enumerate(((19, cx), (cx, W - 20))):
+        sag = 7.5 + 0.8 * math.sin(ph + k * math.pi)
+        d, prev = 0.0, None
+        for u in np.linspace(0, 1, 600):
+            x = xa + (xb - xa) * u
+            y = anchor_y + sag * 4 * u * (1 - u)
+            if prev is not None:
+                d += math.hypot(x - prev[0], y - prev[1])
+            prev = (x, y)
+            px, py = int(round(x)), int(round(y))
+            if (d % 6) < 3.6:
+                chain[(px, py - 1)] = DIRON[6]
+                chain[(px, py + 1)] = DIRON[2]
+                chain.setdefault((px, py), None)
+            else:
+                chain[(px, py)] = DIRON[4]
+    cm = np.zeros((H, W), bool)
+    for (x, y), c in chain.items():
+        if c is not None and 0 <= x < W and 0 <= y < H:
+            cm[y, x] = True
+            cv.px[y, x] = c
+    cv.outline(cm, hexc("#0a0910"), DIRON[1])
+
+    # castle brick rails, a rune carved in every block, lit one after another
+    L, R = 14, W - 14
+    top, bot = rails(cv, FX, FY, 5, DSTONE, "tf:castle_brick", base=0.5, amp=0.16, seg=12, seg_off=2, x0=L, x1=R)
+    cv.outline(top | bot, hexc("#0a0910"), DSTONE[5])
+    for i, x in enumerate(range(L + 2 + 4, R - 6, 12)):
+        for j, y in enumerate((FY - 5, FY + FILL_H + 2)):
+            n = i * 2 + j
+            gm = glyph_mask(cv, n * 3 + i, x, y)
+            glow = max(0.0, math.cos(ph - i * 0.55 - j * 0.3)) ** 3
+            rr = DRUNES[n % 4]
+            if glow < 0.08:
+                cv.solid(gm, DSTONE[1])
+            else:
+                cv.paint(gm, rr, np.full(gm.shape, 0.25 + 0.75 * glow))
+    track(cv, FX, FY, DVIOL[:4], hexc("#08060e"))
+
+    # plinth and core under the ring
+    pl = cv.rect(int(cx) - 6, FY - 9, int(cx) + 8, FY - 6)
+    cv.shade(pl, DSTONE, 0.55, grain("tf:castle_brick", H, W), 0.14, 0.25)
+    cv.outline(pl, hexc("#0a0910"), DSTONE[5])
+    core = (np.abs(xx - cx) * 1.1 + np.abs(yy - (ring_y + 1)) * 0.9 <= 4.2)
+    pulse = 0.5 + 0.5 * math.sin(ph * 2)
+    halo(cv, core, DVIOL[5], int(50 + 70 * pulse))
+    cv.paint(core, DVIOL, 0.55 + 0.2 * pulse - 0.1 * (yy - ring_y) - 0.06 * (xx - cx))
+    cv.outline(core, DVIOL[1], DVIOL[4])
+    cv.put(int(cx) - 1, ring_y - 1, DVIOL[7])
+    stem = (np.abs(xx - cx) <= 0.6) & (yy > ring_y + 4) & (yy < FY - 9)
+    cv.paint(stem, DIRON, np.full(stem.shape, 0.5))
+
+    # centre ring the chains hang from
+    rc = (np.abs(np.hypot(xx - cx, yy - (anchor_y + 1)) - 1.8) <= 0.7)
+    cv.paint(rc, DIRON, 0.55 - 0.08 * (yy - anchor_y) - 0.04 * (xx - cx))
+    cv.outline(rc, hexc("#0a0910"))
+
+    cv.paint(front_ring, DVIOL, 0.55 + 0.3 * run)
+    tablets(True)
+
+    # rune-stone pillars with a shackle at the ends
+    for side in (0, 1):
+        x0 = 3 if side == 0 else W - 3 - 16
+        post = cv.rect(x0 + 2, FY - 10, x0 + 14, FY + FILL_H + 10)
+        cap = cv.rect(x0, FY - 12, x0 + 16, FY - 9) | cv.rect(x0, FY + FILL_H + 9, x0 + 16, FY + FILL_H + 12)
+        cv.shade(post, DSTONE, 0.48, grain("tf:encased_castle_brick_pillar", H, W, x0), 0.18, 0.22)
+        cv.shade(cap, DSTONE, 0.6, grain("tf:bold_castle_brick_tile", H, W, x0), 0.14, 0.24)
+        cv.outline(post | cap, hexc("#0a0910"), DSTONE[5])
+        rr = DRUNES[0]
+        glow = 0.5 + 0.5 * math.sin(ph + side * math.pi)
+        rune = glyph_mask(cv, 6, x0 + 5, FY - 3) | glyph_mask(cv, 1, x0 + 5, FY + 3)
+        socket = cv.rect(x0 + 4, FY - 4, x0 + 9, FY + 7)
+        cv.paint(socket, DSTONE, np.full(socket.shape, 0.12))
+        cv.paint(rune, rr, np.full(rune.shape, 0.35 + 0.6 * glow))
+        # shackle on the inner face
+        sx = x0 + 14 if side == 0 else x0 + 1
+        sh = cv.rect(sx, FY + FILL_H + 4, sx + 2, FY + FILL_H + 8)
+        cv.paint(sh, DIRON, 0.6 - 0.1 * (yy - (FY + FILL_H + 4)))
+        cv.outline(sh, hexc("#0a0910"))
+    return cv.image(), dict(width=W, height=H, fill_x=FX, fill_y=FY, trail="#d9c8ff")
+
+
+def dread_fill(f):
+    cv = Canvas(FILL_W, FILL_H)
+    yy, xx = cv.yy, cv.xx
+    g = grain("tf:castleblock_magic_0", FILL_H, FILL_W, f)
+    w1 = np.sin((xx - f * 3) * 2 * math.pi / 48 + yy * 0.7)
+    t = 0.54 - 0.08 * yy + 0.07 * g + 0.08 * w1
+    cv.paint(np.ones((FILL_H, FILL_W), bool), DVIOL, np.where(yy == 0, t + 0.14, t))
+    # rune sparks drifting along, each in one of the four rune colours
+    for k in range(9):
+        x = int((k * 21 + f * (2 + k % 3)) % FILL_W)
+        rr = DRUNES[k % 4]
+        y = 1 + k % 3
+        cv.put(x, y, rr[3])
+        cv.put(x + 1, y, rr[2])
+    return cv.image()
+
+
+# ---------------------------------------------------------------- Keeper
+# Pale bark rails grown over with hedge clumps that rustle, moss hanging off the bottom in a veil that sways, and an iron
+# lantern at each end with an amber flame that flickers.
+
+def keeper(f):
+    W, H, FX, FY = 236, 44, 27, 18
+    cv = Canvas(W, H)
+    yy, xx = cv.yy, cv.xx
+    ph = 2 * math.pi * f / FRAMES
+    rng = rng_for(41)
+    L, R = 14, W - 14
+    trackbox = cv.rect(FX - 1, FY - 1, FX + FILL_W + 1, FY + FILL_H + 1)
+
+    # moss veil hanging behind the bottom rail
+    y0 = FY + FILL_H + 4
+    moss = np.zeros((H, W), bool)
+    mt = np.zeros((H, W))
+    for x in range(L + 2, R - 2):
+        if rng.random() < 0.72:
+            ln = 2 + int(rng.integers(0, 5)) + int(4 * (0.5 + 0.5 * math.sin(x * 0.11 + 1.3)))
+            base = rng.random()
+            for k in range(ln):
+                s = k / max(ln - 1, 1)
+                xo = int(round(1.1 * math.sin(ph + x * 0.13) * s * ln / 7))
+                px, py = x + xo, y0 + k
+                if 0 <= px < W and py < H:
+                    moss[py, px] = True
+                    mt[py, px] = 0.2 + 0.5 * s + 0.2 * base
+    cv.paint(moss, KMOSS, mt + 0.08 * grain("mc:pale_hanging_moss", H, W))
+    tips = moss & ~shift(moss, -1, 0)
+    cv.paint(tips, KMOSS, np.full(tips.shape, 0.95))
+
+    top, bot = rails(cv, FX, FY, 4, KBARK, "mc:pale_oak_log", base=0.55, amp=0.16, x0=L, x1=R)
+    cv.outline(top | bot, hexc("#0d0b0a"), KBARK[5])
+    track(cv, FX, FY, KAMB[:4], hexc("#120804"))
+
+    # hedge clumps over both rails
+    hedge = np.zeros((H, W), bool)
+    g = grain("tf:hedge", H, W)
+    k = 0
+    for yc, n, lift in ((FY - 6, 10, -1), (FY + FILL_H + 5, 9, 1)):
+        for gx in np.linspace(L + 9, R - 9, n) + rng.uniform(-4, 4, n):
+            for j in range(int(rng.integers(2, 5))):
+                x = gx + rng.uniform(-6, 6)
+                y = yc + lift * rng.uniform(0, 1.5)
+                r = rng.uniform(2.2, 4.0)
+                dx = int(round(0.7 * math.sin(ph * 2 + k * 1.9)))
+                dy = int(round(0.45 * math.sin(ph * 2 + k * 2.7 + 1)))
+                hedge |= (np.hypot(xx - (x + dx), (yy - (y + dy)) * 1.2) <= r + 0.5 * g)
+                k += 1
+    # a bigger hedge mound over the centre
+    cxm = (W - 1) / 2
+    for j, (ox, oy, r) in enumerate(((0, -9, 5.2), (-6, -7, 4.2), (6, -7, 4.2), (-11, -6, 3.0), (11, -6, 3.0))):
+        dx = int(round(0.6 * math.sin(ph * 2 + j * 2.2)))
+        hedge |= (np.hypot(xx - (cxm + ox + dx), (yy - (FY + oy)) * 1.15) <= r + 0.5 * g)
+    hedge &= ~trackbox
+    cv.shade(hedge, KLEAF, 0.5, g, 0.16, 0.26)
+    bright = hedge & (g > 1.1) & ~shift(hedge & (g > 1.1), 1, 1)
+    cv.paint(bright, KLEAF, np.full(bright.shape, 0.92))
+    cv.outline(hedge, hexc("#0a1407"), KLEAF[4])
+
+    # a small lantern hung under the centre on a short chain, swinging a little
+    flick = 0.5 + 0.28 * math.sin(ph * 3) + 0.18 * math.sin(ph * 5 + 1.3)
+    sw = 0.8 * math.sin(ph)
+    lx = int(round(cxm + sw))
+    for y in range(FY + FILL_H + 6, FY + FILL_H + 10):
+        cv.put(int(round(cxm + sw * (y - FY - FILL_H - 6) / 4)), y, DIRON[5] if y % 2 else DIRON[3])
+    ly = FY + FILL_H + 10
+    lbody = cv.rect(lx - 2, ly + 1, lx + 3, ly + 7)
+    halo(cv, lbody, KAMB[5], int(50 + 70 * flick))
+    cv.shade(lbody, DIRON, 0.42, None, 0, 0.25)
+    lglass = cv.rect(lx - 1, ly + 2, lx + 2, ly + 6)
+    cv.paint(lglass, KAMB, 0.5 + 0.4 * flick - 0.06 * (yy - ly - 2))
+    lcap = cv.rect(lx - 3, ly, lx + 4, ly + 1) | cv.rect(lx - 3, ly + 7, lx + 4, ly + 8)
+    cv.shade(lcap, DIRON, 0.55, None, 0, 0.25)
+    cv.outline(lbody | lcap, hexc("#0d0b0a"), DIRON[5])
+
+    # lanterns at the ends = 0.5 + 0.28 * math.sin(ph * 3) + 0.18 * math.sin(ph * 5 + 1.3)
+    for side in (0, 1):
+        ex = 8 if side == 0 else W - 9
+        fl = flick if side == 0 else 0.5 + 0.28 * math.sin(ph * 3 + 2.1) + 0.18 * math.sin(ph * 5 + 0.4)
+        body = cv.rect(ex - 4, FY - 6, ex + 5, FY + 9)
+        glass = cv.rect(ex - 3, FY - 4, ex + 4, FY + 7)
+        halo(cv, body, KAMB[5], int(40 + 60 * fl))
+        cv.shade(body, DIRON, 0.42, grain("mc:iron_block", H, W), 0.06, 0.25)
+        u = np.hypot(xx - ex, (yy - (FY + 2)) * 0.7) / 6.0
+        cv.paint(glass, KAMB, 0.35 + 0.55 * fl * (1 - u) + 0.1 * (yy > FY + 3))
+        flame = (np.abs(xx - ex - 0.5 * math.sin(ph * 2 + side)) <= 1.2 * (1 - (FY + 5 - yy) / 6)) & (yy >= FY - 1) & (yy <= FY + 5)
+        cv.paint(flame, KAMB, 0.82 + 0.15 * fl - 0.02 * (yy - FY))
+        bars = glass & ((xx == ex) | (yy == FY + 1))
+        cv.paint(bars, DIRON, np.full(bars.shape, 0.32))
+        lid = cv.rect(ex - 5, FY - 8, ex + 6, FY - 5) | cv.rect(ex - 3, FY - 10, ex + 4, FY - 8) | cv.rect(ex - 5, FY + 8, ex + 6, FY + 10)
+        cv.shade(lid, DIRON, 0.55, grain("mc:iron_block", H, W), 0.06, 0.25)
+        loop = (np.abs(np.hypot(xx - ex, (yy - (FY - 12)) * 1.2) - 1.8) <= 0.6) & (yy < FY - 10)
+        cv.paint(loop, DIRON, np.full(loop.shape, 0.5))
+        cv.outline(body | lid | loop, hexc("#0d0b0a"), DIRON[5])
+        # a leaf sprig over the lid
+        sp = (np.hypot(xx - (ex + (3 if side == 0 else -3)), (yy - (FY - 9)) * 1.3) <= 2.2)
+        cv.shade(sp, KLEAF, 0.55, g, 0.15, 0.25)
+        cv.outline(sp, hexc("#0a1407"), KLEAF[5])
+    return cv.image(), dict(width=W, height=H, fill_x=FX, fill_y=FY, trail="#ffe3a3")
+
+
+def keeper_fill(f):
+    cv = Canvas(FILL_W, FILL_H)
+    yy, xx = cv.yy, cv.xx
+    ph = 2 * math.pi * f / FRAMES
+    g = grain("mc:shroomlight", FILL_H, FILL_W, f // 2)
+    w1 = np.sin(xx * 2 * math.pi / 30 + ph * 2 + yy * 0.6)
+    w2 = np.sin(xx * 2 * math.pi / 71 - ph + yy * 0.9)
+    t = 0.55 - 0.08 * yy + 0.06 * g + 0.07 * w1 + 0.05 * w2
+    cv.paint(np.ones((FILL_H, FILL_W), bool), KAMB, np.where(yy == 0, t + 0.14, t))
+    return cv.image()
+
+
+# ---------------------------------------------------------------- Thorn
+# Dark bark rails with two bramble vines wound round them, sap pulsing outward along the vines with every beat of the
+# glowing heart held in a bramble crown at the centre. Thorn-edged bark blades point out from both ends, spirit wisps
+# rising off them.
+
+def thorn_beat(f):
+    """How full the heart is this frame: a double beat at the start of the loop."""
+    return {0: 1.0, 1: 0.7, 3: 0.85, 4: 0.45}.get(f, 0.0)
+
+
+def thorn(f):
+    W, H, FX, FY = 240, 44, 29, 22
+    cv = Canvas(W, H)
+    yy, xx = cv.yy, cv.xx
+    cx = (W - 1) / 2
+    ph = 2 * math.pi * f / FRAMES
+    beat = thorn_beat(f)
+    L, R = 15, W - 15
+    trackbox = cv.rect(FX - 1, FY - 1, FX + FILL_W + 1, FY + FILL_H + 1)
+
+    top, bot = rails(cv, FX, FY, 4, TBARK, "mc:dark_oak_log", base=0.5, amp=0.18, x0=L, x1=R)
+    cv.outline(top | bot, hexc("#0e0906"), TBARK[5])
+    track(cv, FX, FY, THEART[:4], hexc("#14030a"))
+
+    # two bramble vines wound round the rails, behind the fill
+    mid = FY + FILL_H / 2
+    for v in (0, 1):
+        pts = [(x, mid + 7.2 * math.sin(2 * math.pi * x / 46 + v * math.pi)) for x in np.arange(L + 1, R - 1, 0.5)]
+        m, s, sd = stroke(cv, pts, lambda s: 2.4)
+        m &= ~trackbox
+        dist = np.abs(xx - cx)
+        sap = np.exp(-(((dist - (f % 8) * 13) / 7.0) ** 2)) * (f < 8)
+        cv.paint(m, TBRAM, 0.5 - 0.25 * sd + 0.08 * grain("tf:green_thorns_side", H, W) + 0.35 * sap)
+        cv.outline(m, hexc("#070b05"), TBRAM[4])
+        # thorns pointing away from the bar
+        for x, y in pts[::14]:
+            if FY - 2 <= y <= FY + FILL_H + 1:
+                continue
+            up = y < mid
+            for k in range(3):
+                py = int(round(y)) + ((-2 - k) if up else (2 + k))
+                px = int(round(x)) + (k // 2)
+                if 0 <= py < H:
+                    cv.put(px, py, TTHORN[6 - 2 * k])
+
+    # the heart: two lobes and a point, swelling on the beat, held in a bramble cradle rising from the top rail
+    hy = FY - 13
+    r = 3.3 + 0.8 * beat
+    heart = (np.hypot(xx - (cx - r * 0.72), yy - (hy - r * 0.25)) <= r) | (np.hypot(xx - (cx + r * 0.72), yy - (hy - r * 0.25)) <= r)
+    heart |= (yy >= hy - r * 0.25) & (yy <= hy + r * 1.75) & (np.abs(xx - cx) <= (hy + r * 1.75 - yy) * 0.95)
+    halo(cv, heart, THEART[6], int(40 + 120 * beat))
+    for rr_ in (1, 2):
+        ring2 = (shift(heart, rr_, 0) | shift(heart, -rr_, 0) | shift(heart, 0, rr_) | shift(heart, 0, -rr_)) & (cv.px[:, :, 3] == 0)
+        if beat > 0.6:
+            cv.px[ring2] = np.append(THEART[7][:3], int(60 * beat))
+    cv.paint(heart, THEART, 0.5 + 0.28 * beat - 0.09 * (yy - hy) - 0.05 * (xx - cx))
+    cv.outline(heart, THEART[0], THEART[4])
+    cv.put(int(round(cx - r * 0.72)) - 1, int(round(hy - r * 0.7)), THEART[8])
+    cv.put(int(round(cx - r * 0.72)), int(round(hy - r * 0.7)), THEART[7])
+    cradle = np.zeros((H, W), bool)
+    for lean in (-1, 1):
+        pts = []
+        for t in np.linspace(0, 1, 50):
+            pts.append((cx + lean * (2 + 8.5 * math.sin(math.pi * 0.62 * t)), FY - 6 - 13 * t))
+        m, s_, sd = stroke(cv, pts, lambda s: 2.2 - 1.0 * s)
+        cradle |= m
+        for t in (0.3, 0.55, 0.8):
+            x = cx + lean * (2 + 8.5 * math.sin(math.pi * 0.62 * t)) + lean * 2
+            y = FY - 6 - 13 * t
+            cv.put(int(round(x)), int(round(y)), TTHORN[6])
+            cv.put(int(round(x + lean)), int(round(y - 1)), TTHORN[8])
+    cradle &= ~heart
+    cv.paint(cradle, TBRAM, 0.45 + 0.1 * grain("tf:green_thorns_side", H, W) + 0.3 * beat * (np.abs(xx - cx) < 8))
+    cv.outline(cradle, hexc("#070b05"), TBRAM[5])
+    knot = cv.rect(int(cx) - 4, FY - 8, int(cx) + 6, FY - 5)
+    cv.shade(knot, TBRAM, 0.5, grain("tf:green_thorns_side", H, W), 0.15, 0.25)
+    cv.outline(knot, hexc("#070b05"), TBRAM[5])
+
+    # thorn-edged bark blades pointing out from the ends
+    for side in (0, 1):
+        sg = -1 if side == 0 else 1
+        root = FX - 3 if side == 0 else FX + FILL_W + 2
+        tip = 1 if side == 0 else W - 2
+        span = abs(root - tip)
+        u = np.where(sg < 0, (root - xx) / span, (xx - root) / span)
+        curve = -2.5 * u * u
+        uc = np.clip(u, 0, 1)
+        top_e = FY - 6 + 6.5 * uc ** 1.6 + curve
+        bot_e = FY + FILL_H + 6 - 9.0 * uc ** 0.8 + curve
+        blade = (u >= -0.05) & (u <= 1) & (yy >= top_e) & (yy <= bot_e)
+        edge = blade & ~shift(blade, 1, 0)
+        cv.shade(blade, TBARK, 0.5, grain("tf:brown_thorns_side", H, W), 0.18, 0.2, extra=-0.15 * u)
+        cv.paint(edge, TTHORN, 0.75 - 0.25 * u)
+        cv.outline(blade, hexc("#0e0906"), TBARK[6])
+        for k in range(4):
+            bx = int(round(root + sg * span * (0.2 + 0.2 * k)))
+            ys_ = np.nonzero(blade[:, bx])[0]
+            if len(ys_):
+                y = int(ys_.max()) + 1
+                cv.put(bx, y, TTHORN[5])
+                cv.put(bx + sg, y + 1, TTHORN[7])
+        # bramble wrap where blade meets rail
+        wrap = cv.rect(root - 2, FY - 6, root + 3, FY + FILL_H + 6) & ((xx + yy) % 3 != 0)
+        cv.paint(wrap, TBRAM, 0.45 + 0.15 * ((xx + yy) % 3 == 1))
+        cv.outline(wrap, hexc("#070b05"), TBRAM[4])
+        # see-through spirit flames licking up off the blade
+        for j in range(2):
+            s = ((f / FRAMES) + j * 0.5 + side * 0.25) % 1.0
+            wx = root + sg * (5 + 8 * j) + 1.0 * math.sin(ph * 2 + j * 2)
+            wy = FY - 6 - s * 9
+            hh = 6.5 * (1 - 0.4 * s)
+            u = (wy + hh - yy) / hh
+            fl = (u >= 0) & (u <= 1) & (np.abs(xx - (wx + 0.9 * math.sin(ph * 3 + j) * u)) <= 2.1 * np.clip(1 - u, 0, 1) ** 0.6 + 0.2)
+            fl &= cv.px[:, :, 3] == 0
+            a = int(210 * (1 - s) ** 0.7)
+            if a > 20:
+                tt = np.clip(0.45 + 0.5 * (1 - u), 0, 1)
+                idx = np.clip(np.rint(tt * 8).astype(int), 0, 8)
+                cv.px[fl] = np.concatenate([TSPIRIT[idx[fl]][:, :3], np.full((fl.sum(), 1), a)], axis=1)
+    return cv.image(), dict(width=W, height=H, fill_x=FX, fill_y=FY, trail="#ffa9b6")
+
+
+def thorn_fill(f):
+    cv = Canvas(FILL_W, FILL_H)
+    yy, xx = cv.yy, cv.xx
+    g = grain("mc:crimson_stem", FILL_H, FILL_W, 0)
+    dist = np.abs(xx - (FILL_W - 1) / 2)
+    pulse = np.exp(-(((dist - (f % 8) * 13) / 9.0) ** 2)) * (f < 8)
+    vein = (np.abs(np.sin(xx * 0.21 + yy * 1.3)) < 0.12) & (yy > 0)
+    t = 0.52 - 0.08 * yy + 0.06 * g + 0.24 * pulse - 0.12 * vein
+    cv.paint(np.ones((FILL_H, FILL_W), bool), THEART, np.where(yy == 0, t + 0.14, t))
+    return cv.image()
+
+
+# ---------------------------------------------------------------- Bog Brute
+# Patchwork hide rails sewn together with cross stitches, bog weed draped over the top, a big stitched belly patch under
+# the centre that heaves while flies circle it, rot dripping off the underside, and rusty meat hooks at the ends.
+
+def bog_brute(f):
+    W, H, FX, FY = 236, 46, 27, 18
+    cv = Canvas(W, H)
+    yy, xx = cv.yy, cv.xx
+    cx = (W - 1) / 2
+    ph = 2 * math.pi * f / FRAMES
+    rng = rng_for(77)
+    L, R = 13, W - 13
+
+    # rot dripping off the underside
+    for i, x0 in enumerate(range(FX + 9, FX + FILL_W - 2, 17)):
+        if abs(x0 - cx) < 18:
+            continue
+        s = ((f / FRAMES) + (i * 0.37) % 1.0) % 1.0
+        yb = FY + FILL_H + 6
+        if s < 0.5:
+            r = s / 0.5
+            m = (xx == x0) & (yy >= yb) & (yy <= yb + int(r * 2.5))
+        else:
+            u = (s - 0.5) / 0.5
+            y = int(yb + 3 + u * u * 10)
+            m = ((xx == x0) & (yy >= y) & (yy <= y + 1)) | ((np.abs(xx - x0) <= 1) & (yy == y + 2) & (u > 0.3))
+        m &= yy < H
+        cv.paint(m, BILE, 0.55 + 0.2 * (xx < x0) - 0.1 * (yy > yb + 4))
+
+    # patchwork hide rails: pieces of different hide, seams sewn shut
+    top = cv.rect(L, FY - 6, R, FY - 1)
+    bot = cv.rect(L, FY + FILL_H + 1, R, FY + FILL_H + 6)
+    seams = []
+    x = L
+    pals = [BFLESH, BPALE, BFLESH, BROT, BFLESH, BPATCH]
+    k = 0
+    while x < R:
+        w = int(rng.integers(13, 27))
+        piece = cv.rect(x, 0, min(x + w, R), H)
+        for m, off in ((top, 0), (bot, 3)):
+            xa = x if off == 0 else x + 7
+            pm = m & cv.rect(xa, 0, min(xa + w, R), H)
+            pillow = -0.22 * ((xx - (xa + w / 2)) / (w / 2)) ** 2
+            cv.shade(pm, pals[(k + off) % len(pals)], 0.52, grain("mc:mud", H, W, k * 5, k * 3), 0.09, 0.2, extra=pillow)
+        seams.append(x)
+        x += w
+        k += 1
+    # left gap of the shifted bottom row
+    cv.shade(bot & cv.rect(L, 0, L + 7, H), BFLESH, 0.5, grain("mc:mud", H, W), 0.09, 0.2)
+    cv.outline(top | bot, hexc("#0b100c"), BFLESH[4])
+    for sx in seams[1:]:
+        for m, off, y0 in ((top, 0, FY - 6), (bot, 7, FY + FILL_H + 1)):
+            xs_ = sx + off
+            if xs_ >= R - 1:
+                continue
+            for y in range(y0, y0 + 5):
+                cv.put(xs_, y, STITCH)
+            # cross stitches over the seam
+            for y in (y0, y0 + 2, y0 + 4):
+                cv.put(xs_ - 1, y, THREAD[3] if y == y0 else THREAD[2])
+                cv.put(xs_ + 1, y + 1 if y < y0 + 4 else y, THREAD[1])
+    track(cv, FX, FY, BILE[:4], hexc("#0a0e06"))
+
+    # bog weed draped over the top rail
+    for x0 in (L + 22, L + 61, R - 70, R - 30):
+        weed = cv.rect(x0 - 1, FY - 8, x0 + 9, FY - 6) & ~((xx == x0 - 1) & (yy == FY - 8)) & ~((xx == x0 + 8) & (yy == FY - 8))
+        for j in range(0, 8, 2):
+            ln = 3 + (j * 3) % 4
+            for d in range(ln):
+                px = x0 + j + int(round(0.6 * math.sin(ph + j + d * 0.7) * d / 3))
+                py = FY - 6 + d
+                if py <= FY - 2:
+                    weed[py, px] = True
+        cv.paint(weed, BWEED, 0.62 - 0.1 * (yy - (FY - 8)) + 0.12 * grain("mc:moss_block", H, W) - 0.04 * ((xx - x0) % 2))
+        cv.outline(weed, hexc("#070c05"), BWEED[5])
+
+    # the belly bulging under the centre, heaving, a hide patch sewn onto it
+    br = 0.5 + 0.5 * math.sin(ph)
+    rx, ry = 17 + br, 6.5 + 0.8 * br
+    by = FY + FILL_H + 7
+    belly = (((xx - cx) / rx) ** 2 + ((yy - by) / ry) ** 2 <= 1) & (yy > FY + FILL_H + 1)
+    cv.shade(belly, BFLESH, 0.55, grain("mc:mud", H, W, 4, 1), 0.08, 0.22,
+             extra=-0.3 * ((yy - by) / ry) - 0.08 * ((xx - cx) / rx) + 0.1 * br)
+    # a lopsided square patch of a different hide, sewn on with big cross stitches
+    px0, py0 = int(cx) - 9, by - 3
+    pq = (xx >= px0 + (yy - py0) // 3) & (xx < px0 + 11 + (yy - py0) // 3) & (yy >= py0) & (yy < py0 + 7) & belly
+    cv.shade(pq, BPATCH, 0.52, grain("mc:packed_mud", H, W), 0.2, 0.25)
+    pe = pq & ~(shift(pq, 1, 0) & shift(pq, -1, 0) & shift(pq, 0, 1) & shift(pq, 0, -1))
+    cv.paint(pe & ((xx + yy) % 2 == 0), THREAD, np.full(pe.shape, 0.66))
+    cv.solid(pe & ((xx + yy) % 2 == 1), STITCH)
+    # a long sewn-up cut across the other side
+    for i, x in enumerate(range(int(cx) + 4, int(cx) + 14)):
+        y = by - 1 + (i // 4)
+        cv.put(x, y, STITCH)
+        if i % 2 == 0:
+            cv.put(x, y - 1, THREAD[3])
+            cv.put(x, y + 1, THREAD[1])
+    navel = cv.rect(int(cx) + 1, by + 2, int(cx) + 3, by + 3)
+    cv.solid(navel, BFLESH[0])
+    cv.outline(belly, hexc("#0b100c"), BFLESH[5])
+
+    # flies circling the belly
+    for i in range(4):
+        a = ph * (1 + i % 2) * (1 if i % 2 == 0 else -1) + i * 1.7
+        fx_ = int(round(cx + (rx + 5) * math.cos(a)))
+        fy_ = int(round(by + 1 + (ry - 1) * math.sin(a * 1.0)))
+        if 0 <= fy_ < H - 1:
+            cv.put(fx_, fy_, hexc("#101410"))
+            if (f + i) % 2 == 0:
+                cv.put(fx_, fy_ - 1, np.append(BPALE[6][:3], 170))
+            else:
+                cv.put(fx_ + 1, fy_ - 1, np.append(BPALE[6][:3], 170))
+
+    # rusty meat hooks at the ends, hung from an iron cuff
+    for side in (0, 1):
+        sg = 1 if side == 0 else -1
+        ex = 8 if side == 0 else W - 9
+        cuff = cv.rect(ex - 4, FY - 8, ex + 5, FY + FILL_H + 8)
+        cv.shade(cuff, DIRON, 0.45, grain("mc:iron_block", H, W), 0.08, 0.22)
+        rust = cuff & (grain("mc:mud", H, W, 5, 2) > 0.6)
+        cv.paint(rust, BRUST, 0.5 + 0.1 * grain("mc:mud", H, W))
+        cv.outline(cuff, hexc("#0b0c0e"), DIRON[5])
+        for y in (FY - 5, FY + FILL_H + 4):
+            cv.put(ex, y, DIRON[7])
+            cv.put(ex + 1, y + 1, DIRON[2])
+        # the hook: down from the cuff, curling back up to a point
+        pts = [(ex + 0.5, FY + FILL_H + 8)]
+        for t in np.linspace(0, 1, 30):
+            a = math.pi * (1.0 + 1.1 * t)
+            pts.append((ex + 0.5 + sg * (3.2 + 3.2 * math.cos(a)), FY + FILL_H + 12 - 3.6 * math.sin(a)))
+        m, s, sd = stroke(cv, pts, lambda s: 2.0 - 1.0 * max(0, s - 0.7) / 0.3)
+        cv.paint(m, BRUST, 0.6 - 0.3 * sd * sg - 0.25 * s)
+        cv.outline(m, hexc("#160a05"), BRUST[3])
+        tuft = cv.rect(ex - 3, FY - 10, ex + 4, FY - 8) & ((xx * 3 + yy) % 4 != 0)
+        cv.paint(tuft, BWEED, 0.45 + 0.2 * ((xx % 3) == 0))
+        for j in range(3):
+            for d in range(3 + j):
+                cv.put(ex - 3 + j * 3 + (1 if d > 2 else 0) * sg, FY - 8 + d, BWEED[4 + (d % 3)])
+    return cv.image(), dict(width=W, height=H, fill_x=FX, fill_y=FY, trail="#e2ecb4")
+
+
+def bog_brute_fill(f):
+    cv = Canvas(FILL_W, FILL_H)
+    yy, xx = cv.yy, cv.xx
+    g = grain("mc:slime_block", FILL_H, FILL_W, f // 4)
+    w1 = np.sin((xx + f * 2) * 2 * math.pi / 40 + yy * 0.8)
+    t = 0.5 - 0.08 * yy + 0.07 * g + 0.06 * w1
+    cv.paint(np.ones((FILL_H, FILL_W), bool), BILE, np.where(yy == 0, t + 0.14, t))
+    # bubbles rising and popping
+    for k in range(10):
+        x = (k * 19 + 7) % FILL_W
+        s = ((f / FRAMES) + k * 0.31) % 1.0
+        y = 4 - int(s * 5)
+        if 0 <= y < FILL_H:
+            cv.put(x, y, BILE[6] if s < 0.8 else BILE[7])
+            if y + 1 < FILL_H and s < 0.8:
+                cv.put(x, y + 1, BILE[2])
+    return cv.image()
+
+
 BOSSES = {
     "lich": (lich, lich_fill),
     "naga": (naga, naga_fill),
@@ -992,19 +1598,26 @@ BOSSES = {
     "ur_ghast": (ur_ghast, ur_ghast_fill),
     "alpha_yeti": (alpha_yeti, alpha_yeti_fill),
     "snow_queen": (snow_queen, snow_queen_fill),
+    "dread": (dread, dread_fill),
+    "keeper": (keeper, keeper_fill),
+    "thorn": (thorn, thorn_fill),
+    "bog_brute": (bog_brute, bog_brute_fill),
 }
+OWN = ("dread", "keeper", "thorn", "bog_brute")
 # the bar names each bar answers to: translation keys of the boss bar's title
-NAMES = {b: ["entity.twilightforest." + b] for b in BOSSES}
+NAMES = {b: ["entity." + (NS if b in OWN else "twilightforest") + "." + b] for b in BOSSES}
 NAMES["knight_phantom"].append("entity.twilightforest.knight_phantom.plural")
 
 
-def build(out):
+def build(out, only=None):
     os.makedirs(out, exist_ok=True)
     defs = os.path.join(ASSETS, "boss_bars") if out == OUT_DEFAULT else os.path.join(out, "boss_bars")
     os.makedirs(defs, exist_ok=True)
     meta = {}
     tex = NS + ":textures/gui/boss_bar/"
     for name, (frame_fn, fill_fn) in BOSSES.items():
+        if only and name not in only:
+            continue
         frames, info = [], None
         for f in range(FRAMES):
             im, info = frame_fn(f)
@@ -1024,6 +1637,7 @@ def build(out):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=OUT_DEFAULT)
+    ap.add_argument("--only", nargs="*", help="bar names to write (default: all)")
     a = ap.parse_args()
-    for k, v in build(a.out).items():
+    for k, v in build(a.out, a.only).items():
         print(k, v["width"], "x", v["height"])
