@@ -25,6 +25,7 @@ public final class BossReworks {
         ALL.add(new dev.twilightreckoning.boss.minoshroom.MinoshroomRework());
         ALL.add(new dev.twilightreckoning.boss.hydra.HydraRework());
         ALL.add(new dev.twilightreckoning.boss.knightphantom.KnightPhantomRework());
+        ALL.add(new dev.twilightreckoning.boss.urghast.UrGhastRework());
     }
 
     private BossReworks() {}
