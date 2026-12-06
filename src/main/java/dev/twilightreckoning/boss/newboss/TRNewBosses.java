@@ -40,7 +40,7 @@ public final class TRNewBosses {
             helper.register(thorn.identifier(), THORN);
             ResourceKey<EntityType<?>> brute = key("bog_brute");
             BOG_BRUTE = EntityType.Builder.of(BogBruteEntity::new, MobCategory.MONSTER)
-                    .sized(1.4f, 3.6f).eyeHeight(3.1f).clientTrackingRange(10).fireImmune().build(brute);
+                    .sized(2.2f, 3.4f).eyeHeight(3.1f).clientTrackingRange(10).fireImmune().build(brute);
             helper.register(brute.identifier(), BOG_BRUTE);
         });
     }
