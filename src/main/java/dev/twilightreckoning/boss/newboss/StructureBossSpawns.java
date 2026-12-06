@@ -44,6 +44,7 @@ public final class StructureBossSpawns {
 
     static {
         ENTRIES.add(new Entry(dev.twilightreckoning.boss.keeper.KeeperEntity.NAME, structures("keeper_structures"), () -> TRNewBosses.KEEPER));
+        ENTRIES.add(new Entry(dev.twilightreckoning.boss.thorn.ThornEntity.NAME, structures("thorn_structures"), () -> TRNewBosses.THORN));
     }
 
     private StructureBossSpawns() {}
@@ -65,6 +66,13 @@ public final class StructureBossSpawns {
 
         public boolean has(String key) {
             return keys.contains(key);
+        }
+
+        /** Clears one structure's record, for the headless checks that rebuild the same structure on every run. */
+        public void forget(String key) {
+            if (keys.remove(key)) {
+                setDirty();
+            }
         }
 
         void add(String key) {

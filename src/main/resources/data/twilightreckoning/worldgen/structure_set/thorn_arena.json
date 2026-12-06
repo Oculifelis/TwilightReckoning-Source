@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "type": "twilightforest:avoid_landmark_grid",
+    "salt": 1460317204,
+    "separation": 12,
+    "spacing": 32,
+    "spread_type": "linear"
+  },
+  "structures": [
+    {
+      "structure": "twilightreckoning:thorn_arena",
+      "weight": 1
+    }
+  ]
+}
