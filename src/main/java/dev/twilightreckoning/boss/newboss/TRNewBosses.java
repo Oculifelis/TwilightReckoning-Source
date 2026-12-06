@@ -2,6 +2,7 @@ package dev.twilightreckoning.boss.newboss;
 
 import dev.twilightreckoning.TwilightReckoning;
 import dev.twilightreckoning.boss.keeper.KeeperEntity;
+import dev.twilightreckoning.boss.thorn.ThornEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -16,6 +17,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = TwilightReckoning.MOD_ID)
 public final class TRNewBosses {
     public static EntityType<KeeperEntity> KEEPER;
+    public static EntityType<ThornEntity> THORN;
 
     private TRNewBosses() {}
 
@@ -30,11 +32,16 @@ public final class TRNewBosses {
             KEEPER = EntityType.Builder.of(KeeperEntity::new, MobCategory.MONSTER)
                     .sized(0.9f, 2.7f).eyeHeight(2.3f).clientTrackingRange(10).build(keeper);
             helper.register(keeper.identifier(), KEEPER);
+            ResourceKey<EntityType<?>> thorn = key("thorn");
+            THORN = EntityType.Builder.of(ThornEntity::new, MobCategory.MONSTER)
+                    .sized(0.8f, 2.2f).eyeHeight(1.9f).clientTrackingRange(10).fireImmune().build(thorn);
+            helper.register(thorn.identifier(), THORN);
         });
     }
 
     @SubscribeEvent
     public static void attributes(EntityAttributeCreationEvent event) {
         event.put(KEEPER, KeeperEntity.attributes().build());
+        event.put(THORN, ThornEntity.attributes().build());
     }
 }

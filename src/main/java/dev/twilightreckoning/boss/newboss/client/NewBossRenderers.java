@@ -15,5 +15,6 @@ public final class NewBossRenderers {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(TRNewBosses.KEEPER, KeeperRenderer::new);
+        event.registerEntityRenderer(TRNewBosses.THORN, ThornRenderer::new);
     }
 }
