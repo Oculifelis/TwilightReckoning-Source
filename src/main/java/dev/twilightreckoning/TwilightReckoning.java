@@ -30,6 +30,8 @@ public final class TwilightReckoning {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.knightphantom.KnightPhantomSelfTest.class);
             } else if ("ur_ghast".equals(System.getProperty("twilightreckoning.selftest"))) {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.urghast.UrGhastSelfTest.class);
+            } else if ("alpha_yeti".equals(System.getProperty("twilightreckoning.selftest"))) {
+                NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.alphayeti.AlphaYetiSelfTest.class);
             } else {
                 NeoForge.EVENT_BUS.register(LichSelfTest.class);
             }
