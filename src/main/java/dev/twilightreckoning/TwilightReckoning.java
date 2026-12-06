@@ -21,6 +21,8 @@ public final class TwilightReckoning {
         if (System.getProperty("twilightreckoning.selftest") != null) {
             if ("naga".equals(System.getProperty("twilightreckoning.selftest"))) {
                 NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.naga.NagaSelfTest.class);
+            } else if ("minoshroom".equals(System.getProperty("twilightreckoning.selftest"))) {
+                NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.minoshroom.MinoshroomSelfTest.class);
             } else {
                 NeoForge.EVENT_BUS.register(LichSelfTest.class);
             }

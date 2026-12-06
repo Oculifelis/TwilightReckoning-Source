@@ -22,6 +22,7 @@ public final class BossReworks {
     static {
         ALL.add(new LichRework());
         ALL.add(new NagaRework());
+        ALL.add(new dev.twilightreckoning.boss.minoshroom.MinoshroomRework());
     }
 
     private BossReworks() {}
