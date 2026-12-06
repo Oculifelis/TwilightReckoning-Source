@@ -1,25 +1,27 @@
 package dev.twilightreckoning.boss.newboss.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import dev.twilightreckoning.TwilightReckoning;
 import dev.twilightreckoning.boss.thorn.ThornEntity;
-import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.model.monster.vex.VexModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.state.VexRenderState;
+import net.minecraft.client.renderer.entity.layers.LivingEntityEmissiveLayer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 
 /**
- * Stand-in look for Thorn until its own model is picked: a large, always-lit vex. Swap this one class for the real
- * model.
+ * The heart-bound wraith, always lit. The heart, the mask's eye slits and the spirit flame cores are drawn again unlit
+ * from the glow sheet, beating with the heart and flaring as each marked attack comes due.
  */
-public class ThornRenderer extends MobRenderer<ThornEntity, VexRenderState, VexModel> {
-    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/entity/illager/vex.png");
-    private static final float SCALE = 2.6F;
+public class ThornRenderer extends MobRenderer<ThornEntity, ThornRenderState, ThornModel> {
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(TwilightReckoning.MOD_ID, "textures/entity/thorn.png");
+    private static final Identifier GLOW = Identifier.fromNamespaceAndPath(TwilightReckoning.MOD_ID, "textures/entity/thorn_glow.png");
 
-    public ThornRenderer(EntityRendererProvider.Context context) {
-        super(context, new VexModel(context.bakeLayer(ModelLayers.VEX)), 0.3F * SCALE);
+    public ThornRenderer(EntityRendererProvider.Context ctx) {
+        super(ctx, new ThornModel(ctx.bakeLayer(NewBossRenderers.THORN_LAYER)), 0.7F);
+        this.addLayer(new LivingEntityEmissiveLayer<>(this, s -> GLOW, (s, age) -> s.glow,
+            new ThornModel(ctx.bakeLayer(NewBossRenderers.THORN_LAYER)), RenderTypes::eyes, false));
     }
 
     @Override
@@ -28,17 +30,34 @@ public class ThornRenderer extends MobRenderer<ThornEntity, VexRenderState, VexM
     }
 
     @Override
-    protected void scale(VexRenderState state, PoseStack poseStack) {
-        poseStack.scale(SCALE, SCALE, SCALE);
-    }
-
-    @Override
-    public Identifier getTextureLocation(VexRenderState state) {
+    public Identifier getTextureLocation(ThornRenderState s) {
         return TEXTURE;
     }
 
     @Override
-    public VexRenderState createRenderState() {
-        return new VexRenderState();
+    public ThornRenderState createRenderState() {
+        return new ThornRenderState();
+    }
+
+    @Override
+    public void extractRenderState(ThornEntity e, ThornRenderState s, float pt) {
+        super.extractRenderState(e, s, pt);
+        s.anim = e.animClock.current();
+        s.prevAnim = e.animClock.previous();
+        s.animTime = e.animClock.time(e.tickCount, pt);
+        float beat = Math.max(0.0F, Mth.sin(s.ageInTicks * 0.35F));
+        float glow = 0.65F + 0.25F * beat * beat;
+        switch (s.anim) {
+            case ThornModel.BRAMBLE -> glow += 0.3F * Mth.clamp(s.animTime / 30.0F, 0.0F, 1.0F);
+            case ThornModel.SLASH_MARK -> glow += 0.3F * Mth.clamp(s.animTime / 20.0F, 0.0F, 1.0F);
+            case ThornModel.SLASH, ThornModel.DANCE -> glow = 1.0F;
+            case ThornModel.WALL_MARK -> glow += 0.3F * Mth.clamp(s.animTime / 50.0F, 0.0F, 1.0F);
+            default -> {
+            }
+        }
+        if (s.deathTime > 0.0F) {
+            glow *= Mth.clamp(1.0F - s.deathTime / 20.0F, 0.0F, 1.0F);
+        }
+        s.glow = Mth.clamp(glow, 0.0F, 1.0F);
     }
 }

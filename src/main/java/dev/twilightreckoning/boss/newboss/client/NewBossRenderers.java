@@ -3,6 +3,7 @@ package dev.twilightreckoning.boss.newboss.client;
 import dev.twilightreckoning.TwilightReckoning;
 import dev.twilightreckoning.boss.newboss.TRNewBosses;
 import dev.twilightreckoning.client.gen.KeeperLayer;
+import dev.twilightreckoning.client.gen.ThornLayer;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
@@ -14,6 +15,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 @EventBusSubscriber(modid = TwilightReckoning.MOD_ID, value = Dist.CLIENT)
 public final class NewBossRenderers {
     public static final ModelLayerLocation KEEPER_LAYER = layer("keeper");
+    public static final ModelLayerLocation THORN_LAYER = layer("thorn");
 
     private NewBossRenderers() {}
 
@@ -24,6 +26,7 @@ public final class NewBossRenderers {
     @SubscribeEvent
     public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(KEEPER_LAYER, KeeperLayer::create);
+        event.registerLayerDefinition(THORN_LAYER, ThornLayer::create);
     }
 
     @SubscribeEvent
