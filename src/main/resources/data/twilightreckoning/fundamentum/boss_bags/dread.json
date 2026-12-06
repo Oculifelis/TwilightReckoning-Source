@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightreckoning:dread"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/dread",
+  "xp": false
+}

@@ -29,17 +29,20 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * Headless check of the boss bags. Only registered with TR_SELFTEST=lootbag. Logs "BAGTEST" lines. Names no Fundamentum
+ * Headless check of the boss bags (Twilight Forest bosses and this mod's own). Only registered with TR_SELFTEST=lootbag. Logs "BAGTEST" lines. Names no Fundamentum
  * class, so it runs the same with Fundamentum missing (and then expects no bag).
  */
 public final class LootBagSelfTest {
-    private static final String[] BOSSES = {"lich", "naga", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti", "snow_queen"};
+    private static final String[] BOSSES = {"lich", "naga", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti", "snow_queen",
+            "twilightreckoning:dread", "twilightreckoning:keeper", "twilightreckoning:thorn", "twilightreckoning:bog_brute"};
     private static final Identifier BAG = Identifier.fromNamespaceAndPath("fundamentum", "boss_bag");
 
     private static int tick;
     private static boolean done;
     private static boolean fundamentum;
     private static LivingEntity boss;
+    /** One of this mod's own bosses, killed beside the Minoshroom to check its bag drops too. */
+    private static LivingEntity ownBoss;
     private static ServerPlayer player;
     private static BlockPos at;
     private static int deadAt = -1;
@@ -71,14 +74,20 @@ public final class LootBagSelfTest {
         }
         int t = tick - 60;
         if (t == 20) {
-            boss.setHealth(1.0f);
-            boss.invulnerableTime = 0;
-            boss.hurtServer(level, level.damageSources().playerAttack(player), 50.0f);
-            log("hit to kill: alive=" + boss.isAlive() + " health=" + boss.getHealth());
+            for (LivingEntity b : List.of(boss, ownBoss)) {
+                b.setHealth(1.0f);
+                b.invulnerableTime = 0;
+                b.hurtServer(level, level.damageSources().playerAttack(player), 50.0f);
+                log("hit to kill " + b.getType() + ": alive=" + b.isAlive() + " health=" + b.getHealth());
+            }
         }
-        if (t == 30 && !boss.isDeadOrDying()) {
-            log("still alive after the hit, calling die()");
-            boss.die(level.damageSources().playerAttack(player));
+        if (t == 30) {
+            for (LivingEntity b : List.of(boss, ownBoss)) {
+                if (!b.isDeadOrDying()) {
+                    log("still alive after the hit, calling die() on " + b.getType());
+                    b.die(level.damageSources().playerAttack(player));
+                }
+            }
         }
         if (deadAt < 0 && boss.isDeadOrDying()) {
             deadAt = t;
@@ -117,7 +126,8 @@ public final class LootBagSelfTest {
 
         if (fundamentum) {
             for (String b : BOSSES) {
-                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath("twilightforest", b));
+                Identifier id = b.contains(":") ? Identifier.parse(b) : Identifier.fromNamespaceAndPath("twilightforest", b);
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(id);
                 boolean has = FundamentumBags.hasBag(type);
                 List<ItemStack> got = new ArrayList<>();
                 try {
@@ -137,6 +147,11 @@ public final class LootBagSelfTest {
         boss.snapTo(at.getX() - 3.5, at.getY(), at.getZ() + 0.5, 0, 0);
         level.addFreshEntity(boss);
         log("spawned minoshroom at " + at);
+        EntityType<?> keeper = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath(TwilightReckoning.MOD_ID, "keeper"));
+        ownBoss = (LivingEntity) keeper.create(level, EntitySpawnReason.COMMAND);
+        ownBoss.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 8.5, 0, 0);
+        level.addFreshEntity(ownBoss);
+        log("spawned keeper at " + ownBoss.blockPosition());
     }
 
     private static void report(ServerLevel level) {
@@ -166,9 +181,10 @@ public final class LootBagSelfTest {
                 }
             }
         }
-        boolean bagOk = fundamentum ? bags == 1 : bags == 0;
+        // One bag from the Minoshroom and one from the Keeper.
+        boolean bagOk = fundamentum ? bags == 2 : bags == 0;
         boolean tfOk = containerItems > 0 || other > 0;
-        log("dead=" + boss.isDeadOrDying() + " deadAt=" + deadAt + " bags=" + bags + " looseItems=" + other
+        log("dead=" + boss.isDeadOrDying() + " keeperDead=" + ownBoss.isDeadOrDying() + " deadAt=" + deadAt + " bags=" + bags + " looseItems=" + other
                 + " containers=" + containers + " containerItems=" + containerItems + " seen=" + names);
         log("RESULT " + (bagOk && tfOk && !fail ? "PASS" : "FAIL") + " fundamentum=" + fundamentum + " bagOk=" + bagOk + " tfLootOk=" + tfOk
                 + " rollsOk=" + !fail);

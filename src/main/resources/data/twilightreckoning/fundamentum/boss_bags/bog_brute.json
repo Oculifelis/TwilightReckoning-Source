@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightreckoning:bog_brute"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/bog_brute",
+  "xp": false
+}

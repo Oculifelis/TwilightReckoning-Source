@@ -1,0 +1,7 @@
+{
+  "entities": [
+    "twilightreckoning:keeper"
+  ],
+  "loot_table": "twilightreckoning:boss_bag/keeper",
+  "xp": false
+}
