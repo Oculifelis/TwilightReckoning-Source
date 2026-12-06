@@ -43,6 +43,7 @@ public final class ThornFightGoal extends NewBossFightGoal<ThornEntity> {
     public static volatile Vec3 danceGap;
     public static volatile int danceLaneNo;
 
+    /** Order is synced to the client as the move number; the model reads it, so add new moves at the end. */
     private enum Act { GLIDE, BRAMBLE, SLASH_MARK, SLASH, WALL_MARK, DANCE }
 
     private record Hazard(Vec3 c, double r) {}
@@ -110,6 +111,7 @@ public final class ThornFightGoal extends NewBossFightGoal<ThornEntity> {
         if (!(boss.level() instanceof ServerLevel level)) {
             return;
         }
+        boss.setAnim(act.ordinal());
         t++;
         actT++;
         tickHazards(level);

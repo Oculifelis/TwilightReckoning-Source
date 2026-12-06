@@ -40,6 +40,7 @@ public final class BogBruteFightGoal extends NewBossFightGoal<BogBruteEntity> {
     /** Live fly swarms, read by the headless check. */
     public static volatile int liveSwarms;
 
+    /** Order is synced to the client as the move number; the model reads it, so add new moves at the end. */
     private enum Act { WALK, SLAM_MARK, STOMP_MARK, CALL_MARK, BURST_MARK, SWEEP_MARK }
 
     private static final class Swarm {
@@ -109,6 +110,7 @@ public final class BogBruteFightGoal extends NewBossFightGoal<BogBruteEntity> {
         if (!(boss.level() instanceof ServerLevel level)) {
             return;
         }
+        boss.setAnim(act.ordinal());
         t++;
         actT++;
         if (jets == null) {
