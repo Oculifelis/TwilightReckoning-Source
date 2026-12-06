@@ -4,8 +4,12 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.List;
+import dev.twilightreckoning.boss.AnimClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,7 +29,7 @@ import org.jetbrains.annotations.Nullable;
  * Shared base of the new Twilight Reckoning bosses (Keeper, Thorn, bog brute). It holds what every one of them needs:
  * a boss bar, a home spot the fight is centred on, no despawning, and a list of blocks the fight changed (hedges that
  * grew, thorn walls, snuffed lanterns) that is put back when the fight ends and kept in the save until then.
- * The look is not decided yet; each boss has one renderer class on the client that can be swapped for its real model.
+ * The move the fight is making is synced as a number so each boss model can pose its wind-ups in step with the marks.
  */
 public abstract class NewBossEntity extends Monster {
     /** A block the fight changed: what was there before and what the fight put there. */
@@ -36,6 +40,9 @@ public abstract class NewBossEntity extends Monster {
                 BlockState.CODEC.fieldOf("placed").forGetter(Changed::placed)).apply(i, Changed::new));
     }
 
+    private static final EntityDataAccessor<Byte> ANIM = SynchedEntityData.defineId(NewBossEntity.class, EntityDataSerializers.BYTE);
+    /** Client side: when the synced move last changed. */
+    public final AnimClock animClock = new AnimClock();
     protected final ServerBossEvent bossBar;
     private final List<Changed> changed = new ArrayList<>();
     @Nullable
@@ -48,6 +55,31 @@ public abstract class NewBossEntity extends Monster {
         this.bossBar = new ServerBossEvent(Mth.createInsecureUUID(this.random), this.getDisplayName(), color, BossEvent.BossBarOverlay.PROGRESS);
         this.setPersistenceRequired();
         this.xpReward = 120;
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM, (byte) 0);
+    }
+
+    /** The fight move now running, as the ordinal of the boss's fight goal move list. */
+    public int anim() {
+        return entityData.get(ANIM);
+    }
+
+    public void setAnim(int anim) {
+        if (anim() != anim) {
+            entityData.set(ANIM, (byte) anim);
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide()) {
+            animClock.tick(anim(), tickCount);
+        }
     }
 
     /** Tuning file name, data/&lt;ns&gt;/boss_tuning/&lt;name&gt;.json. */

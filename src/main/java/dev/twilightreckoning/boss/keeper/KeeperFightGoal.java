@@ -49,6 +49,7 @@ public final class KeeperFightGoal extends NewBossFightGoal<KeeperEntity> {
     public static final TagKey<Block> LANTERNS = TagKey.create(Registries.BLOCK,
             Identifier.fromNamespaceAndPath(TwilightReckoning.MOD_ID, "keeper_lanterns"));
 
+    /** Order is synced to the client as the move number; the model reads it, so add new moves at the end. */
     private enum Act { STALK, LUNGE_MARK, LUNGE, SCREAM }
 
     private static final class Bolt {
@@ -156,6 +157,7 @@ public final class KeeperFightGoal extends NewBossFightGoal<KeeperEntity> {
         if (!(boss.level() instanceof ServerLevel level)) {
             return;
         }
+        boss.setAnim(act.ordinal());
         t++;
         actT++;
         LivingEntity target = boss.getTarget();
