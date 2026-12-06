@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightreckoning.thorn"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/thorn_frame.png",
+  "width": 240,
+  "height": 44,
+  "fill": "twilightreckoning:textures/gui/boss_bar/thorn_fill.png",
+  "fill_x": 29,
+  "fill_y": 22,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#ffa9b6"
+}

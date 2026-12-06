@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightreckoning.keeper"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/keeper_frame.png",
+  "width": 236,
+  "height": 44,
+  "fill": "twilightreckoning:textures/gui/boss_bar/keeper_fill.png",
+  "fill_x": 27,
+  "fill_y": 18,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#ffe3a3"
+}

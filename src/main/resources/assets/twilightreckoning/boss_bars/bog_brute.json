@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightreckoning.bog_brute"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/bog_brute_frame.png",
+  "width": 236,
+  "height": 46,
+  "fill": "twilightreckoning:textures/gui/boss_bar/bog_brute_fill.png",
+  "fill_x": 27,
+  "fill_y": 18,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#e2ecb4"
+}
