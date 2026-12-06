@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightforest.naga"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/naga_frame.png",
+  "width": 234,
+  "height": 38,
+  "fill": "twilightreckoning:textures/gui/boss_bar/naga_fill.png",
+  "fill_x": 26,
+  "fill_y": 16,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#cfe39a"
+}

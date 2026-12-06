@@ -1,0 +1,14 @@
+{
+  "bar_names": [
+    "entity.twilightforest.alpha_yeti"
+  ],
+  "frame": "twilightreckoning:textures/gui/boss_bar/alpha_yeti_frame.png",
+  "width": 234,
+  "height": 42,
+  "fill": "twilightreckoning:textures/gui/boss_bar/alpha_yeti_fill.png",
+  "fill_x": 26,
+  "fill_y": 19,
+  "frames": 16,
+  "frame_ms": 110,
+  "trail": "#e8fbff"
+}
