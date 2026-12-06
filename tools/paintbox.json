@@ -1,0 +1,29 @@
+{
+  "modid": "twilightreckoning",
+  "root": "..",
+  "package": "dev.twilightreckoning.client.gen",
+  "java_dir": "src/main/java/dev/twilightreckoning/client/gen",
+  "texture_dir": "src/main/resources/assets/twilightreckoning/textures/entity",
+  "models": {
+    "dread": {
+      "spec": "tools/bossmodels/dread.py",
+      "class": "DreadLayer",
+      "source": "tools/bossmodels/dread.py"
+    },
+    "thorn": {
+      "spec": "tools/bossmodels/thorn.py",
+      "class": "ThornLayer",
+      "source": "tools/bossmodels/thorn.py"
+    },
+    "bog_brute": {
+      "spec": "tools/bossmodels/bog_brute.py",
+      "class": "BogBruteLayer",
+      "source": "tools/bossmodels/bog_brute.py"
+    },
+    "keeper": {
+      "spec": "tools/bossmodels/keeper.py",
+      "class": "KeeperLayer",
+      "source": "tools/bossmodels/keeper.py"
+    }
+  }
+}

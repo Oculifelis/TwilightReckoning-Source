@@ -1,5 +1,12 @@
 package dev.twilightreckoning.boss.dread;
 
+import dev.twilightreckoning.boss.AnimClock;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -13,9 +20,12 @@ import twilightforest.entity.boss.PlateauBoss;
 /**
  * The Dread, boss of the Final Castle. Built on Twilight Forest's Final Castle boss base (home in the castle, boss bar,
  * death chest, castle spawner), with its whole fight in {@link DreadFightGoal}. It has no melee of its own: every hit
- * comes from a marked attack. The look is a stand-in until one is picked; see {@code DreadRenderer}.
+ * comes from a marked attack. The move it is making is synced so the model can wind up each attack in step with its marks.
  */
 public class DreadEntity extends PlateauBoss {
+    private static final EntityDataAccessor<Byte> ANIM = SynchedEntityData.defineId(DreadEntity.class, EntityDataSerializers.BYTE);
+    public final AnimClock animClock = new AnimClock();
+
     public DreadEntity(EntityType<? extends DreadEntity> type, Level level) {
         super(type, level);
         this.xpReward = 300;
@@ -29,6 +39,31 @@ public class DreadEntity extends PlateauBoss {
                 .add(Attributes.MOVEMENT_SPEED, 0.26)
                 .add(Attributes.FOLLOW_RANGE, 48)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM, (byte) 0);
+    }
+
+    /** The fight move now running, as the ordinal of the fight goal's move list. */
+    public int anim() {
+        return entityData.get(ANIM);
+    }
+
+    void setAnim(int anim) {
+        if (anim() != anim) {
+            entityData.set(ANIM, (byte) anim);
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide()) {
+            animClock.tick(anim(), tickCount);
+        }
     }
 
     @Override

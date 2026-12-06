@@ -15,7 +15,7 @@ public final class TREntities {
 
     /** The Final Castle boss. Size matches the stand-in look; it changes with the real model. */
     public static final DeferredHolder<EntityType<?>, EntityType<DreadEntity>> DREAD = TYPES.registerEntityType("dread",
-            DreadEntity::new, MobCategory.MONSTER, b -> b.sized(1.4f, 3.6f).eyeHeight(3.1f).fireImmune().clientTrackingRange(10));
+            DreadEntity::new, MobCategory.MONSTER, b -> b.sized(2.4f, 3.9f).eyeHeight(2.75f).fireImmune().clientTrackingRange(10));
 
     public static void register(IEventBus modBus) {
         TYPES.register(modBus);
