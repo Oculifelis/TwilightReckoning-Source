@@ -72,6 +72,7 @@ public final class BossReworks {
     @SubscribeEvent
     public static void onReload(AddServerReloadListenersEvent event) {
         event.addListener(BossTuning.ID, new BossTuning());
+        event.addListener(dev.twilightreckoning.world.PaletteManager.ID, new dev.twilightreckoning.world.PaletteManager());
         TwilightReckoning.LOG.debug("Boss tuning listener added");
     }
 }

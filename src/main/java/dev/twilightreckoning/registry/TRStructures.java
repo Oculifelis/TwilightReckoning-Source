@@ -1,11 +1,15 @@
 package dev.twilightreckoning.registry;
 
 import dev.twilightreckoning.TwilightReckoning;
+import dev.twilightreckoning.world.BlueprintPiece;
+import dev.twilightreckoning.world.BlueprintStructure;
 import dev.twilightreckoning.world.LichTowerPiece;
 import dev.twilightreckoning.world.LichTowerStructure;
+import dev.twilightreckoning.world.PaletteProcessor;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -19,9 +23,19 @@ public final class TRStructures {
     public static final DeferredHolder<StructurePieceType, StructurePieceType> LICH_TOWER_PIECE =
         PIECES.register("lich_tower_piece", () -> (StructurePieceType.StructureTemplateType) LichTowerPiece::new);
 
+    public static final DeferredRegister<StructureProcessorType<?>> PROCESSORS = DeferredRegister.create(Registries.STRUCTURE_PROCESSOR, TwilightReckoning.MOD_ID);
+
+    public static final DeferredHolder<StructureType<?>, StructureType<BlueprintStructure>> BLUEPRINT =
+        TYPES.register("blueprint", () -> () -> BlueprintStructure.CODEC);
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> BLUEPRINT_PIECE =
+        PIECES.register("blueprint_piece", () -> (StructurePieceType.StructureTemplateType) BlueprintPiece::new);
+    public static final DeferredHolder<StructureProcessorType<?>, StructureProcessorType<PaletteProcessor>> PALETTE =
+        PROCESSORS.register("palette", () -> () -> PaletteProcessor.CODEC);
+
     public static void register(IEventBus modBus) {
         TYPES.register(modBus);
         PIECES.register(modBus);
+        PROCESSORS.register(modBus);
     }
 
     private TRStructures() {}
