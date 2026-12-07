@@ -1,0 +1,72 @@
+{
+  "roles": {
+    "wall": {
+      "default": "minecraft:stone_bricks",
+      "blocks": []
+    },
+    "wall_cracked": {
+      "default": "minecraft:cracked_stone_bricks",
+      "blocks": []
+    },
+    "pillar": {
+      "default": "twilightforest:bold_stone_pillar",
+      "blocks": []
+    },
+    "trim": {
+      "default": "minecraft:polished_andesite",
+      "blocks": []
+    },
+    "roof": {
+      "default": "minecraft:birch_planks",
+      "blocks": []
+    },
+    "roof_trim": {
+      "default": "minecraft:stripped_birch_wood",
+      "blocks": []
+    },
+    "glass": {
+      "default": "minecraft:glass_pane",
+      "blocks": []
+    },
+    "bridge": {
+      "default": "twilightforest:canopy_planks",
+      "blocks": []
+    },
+    "bridge_post": {
+      "default": "twilightforest:canopy_log",
+      "blocks": []
+    },
+    "fence": {
+      "default": "minecraft:polished_granite",
+      "blocks": []
+    },
+    "fence_bar": {
+      "default": "twilightforest:wrought_iron_fence",
+      "blocks": []
+    },
+    "grave": {
+      "default": "minecraft:mossy_cobblestone",
+      "blocks": []
+    },
+    "rune": {
+      "default": "minecraft:crying_obsidian",
+      "blocks": []
+    },
+    "accent": {
+      "default": "minecraft:chiseled_stone_bricks",
+      "blocks": []
+    },
+    "light": {
+      "default": "minecraft:lantern",
+      "blocks": []
+    },
+    "yard": {
+      "default": "minecraft:grass_block",
+      "blocks": []
+    },
+    "spawner": {
+      "default": "twilightforest:lich_boss_spawner",
+      "blocks": []
+    }
+  }
+}

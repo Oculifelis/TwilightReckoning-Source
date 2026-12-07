@@ -1,0 +1,101 @@
+{
+  "roles": {
+    "wall": {
+      "default": "twilightforest:underbrick",
+      "blocks": [
+        {
+          "block": "twilightforest:underbrick",
+          "weight": 7
+        },
+        {
+          "block": "twilightforest:mossy_underbrick",
+          "weight": 2
+        },
+        {
+          "block": "twilightforest:cracked_underbrick",
+          "weight": 1
+        }
+      ]
+    },
+    "wall_mossy": {
+      "default": "twilightforest:mossy_underbrick",
+      "blocks": []
+    },
+    "wall_cracked": {
+      "default": "twilightforest:cracked_underbrick",
+      "blocks": []
+    },
+    "wall_deep": {
+      "default": "minecraft:deepslate_bricks",
+      "blocks": []
+    },
+    "pillar": {
+      "default": "twilightforest:bold_stone_pillar",
+      "blocks": []
+    },
+    "pillar_cap": {
+      "default": "minecraft:chiseled_stone_bricks",
+      "blocks": []
+    },
+    "trim": {
+      "default": "minecraft:polished_deepslate",
+      "blocks": []
+    },
+    "floor": {
+      "default": "twilightforest:underbrick_floor",
+      "blocks": []
+    },
+    "floor_alt": {
+      "default": "minecraft:stone_bricks",
+      "blocks": []
+    },
+    "floor_inlay": {
+      "default": "minecraft:smooth_stone",
+      "blocks": []
+    },
+    "metal": {
+      "default": "twilightforest:knightmetal_block",
+      "blocks": []
+    },
+    "bars": {
+      "default": "minecraft:iron_bars",
+      "blocks": []
+    },
+    "light": {
+      "default": "minecraft:lantern",
+      "blocks": []
+    },
+    "banner": {
+      "default": "minecraft:red_wool",
+      "blocks": []
+    },
+    "banner_alt": {
+      "default": "minecraft:blue_wool",
+      "blocks": []
+    },
+    "rubble": {
+      "default": "minecraft:cobblestone",
+      "blocks": []
+    },
+    "rubble_mossy": {
+      "default": "minecraft:mossy_cobblestone",
+      "blocks": []
+    },
+    "shield": {
+      "default": "twilightforest:stronghold_shield",
+      "blocks": []
+    },
+    "sand": {
+      "default": "minecraft:sand",
+      "blocks": []
+    },
+    "wood": {
+      "default": "minecraft:spruce_planks",
+      "blocks": []
+    },
+    "post": {
+      "default": "minecraft:stripped_spruce_log",
+      "blocks": []
+    }
+  }
+}
