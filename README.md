@@ -49,6 +49,34 @@ Datapacks can change the following.
 - Boss bag loot tables
 - Which blocks, structures and items the new bosses use, through tags
 - Placement and biomes of the Thorn and Bog Brute structures
+- The blocks of every rebuilt boss structure, through structure palettes
+
+## Structure palettes
+
+The rebuilt Twilight Forest boss structures are built from block roles such as wall, floor, pillar and roof. Each
+structure has a palette file at `data/twilightreckoning/twilightreckoning_palette/<structure>.json`. A pack that ships
+the same file replaces roles one at a time.
+
+```json
+{
+  "roles": {
+    "wall": {
+      "default": "minecraft:mossy_stone_bricks",
+      "blocks": [
+        {"block": "minecraft:mossy_stone_bricks", "weight": 5},
+        {"block": "minecraft:cracked_stone_bricks", "weight": 2},
+        {"block": "othermod:old_bricks", "weight": 3, "requires_mod": "othermod"}
+      ]
+    }
+  }
+}
+```
+
+- `default` is the block the structure is built with.
+- `blocks` is a weighted list of blocks placed instead. Stairs, slabs and walls follow along when the picked block has them.
+- An entry with `requires_mod` is skipped when that mod is missing. An empty list keeps the default.
+- Palettes ship for the Naga Courtyard, Hedge Maze, Lich Tower, Hydra Lair, Knight Stronghold, Dark Tower, Yeti Lair,
+  Aurora Palace, Thorn arena and Bog Brute ruin.
 
 ## Requirements
 
