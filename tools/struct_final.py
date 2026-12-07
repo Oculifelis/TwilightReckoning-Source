@@ -237,6 +237,13 @@ def hydra():
                 for x in np.arange(C - hw, C + hw + 0.01, 0.5):
                     if w.get(int(x), y, int(z)) not in ("hazard", "hazard_bed"):
                         w.put(x, y, z, "air")
+        # the Hydra is 16 wide and 12 tall: clear its whole body around the spawner so it never spawns in rock
+        fy = next(y for y in range(G + 12, 0, -1) if w.get(C, y, C) not in (None, "air"))
+        for x in range(C - 9, C + 10):
+            for z in range(C - 9, C + 10):
+                for y in range(fy + 1, fy + 14):
+                    if w.get(x, y, z) not in (None, "air", "hazard", "hazard_bed"):
+                        w.put(x, y, z, "air")
         to_roles_later = m.ROLES
         ex.to_roles(w, to_roles_later)
         return w, extras(spawner=("twilightforest:hydra_boss_spawner", C, C, G + 12))
