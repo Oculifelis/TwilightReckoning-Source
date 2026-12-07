@@ -3,11 +3,13 @@ banner 256x80) with _toolkit/logokit/bannerkit.py, the release-kit way (_toolkit
 
     icon     the Keeper's antlered stone head with amber eyes over a twilight sky and hedge (round 1, icon B)
     banner   the title on a dark treeline at moonrise, green dusk glow, fireflies (round 1, banner A)
-    bosses   the Dread, the Keeper, Thorn and the Bog Brute front-on along a treeline under the title (round 1, banner C)
+    bosses   Thorn, the Keeper, the Dread and the Bog Brute front-on at one scale in a forest clearing under the title
+             (round 3; round 1 banner C mixed two scales and was rated Bad)
 
 Boss pictures are flat front-on: each boss model (tools/bossmodels/<name>.py) is rendered straight from the front with no
 tilt and point-sampled at texel centres, so every sprite pixel is one real texel of the in-game texture. The Keeper's face
-on the icon is hand-placed on top. Run from the repo root:
+on the icon is hand-placed on top. The gallery shrinks all four by the same 3/5 (shrink), so one texel is the same
+size on every boss. Run from the repo root:
     python tools/make_banner.py   -> branding/banner_*.png, branding/icon_*.png, branding/bosses_*.png
 """
 import math
@@ -93,6 +95,65 @@ def halve(sp):
     return out
 
 
+def _accents(sp):
+    """Small bright spots (eyes, runes, crystals): 4-connected groups of glowing or very light texels, 6 or fewer."""
+    bright = {(x, y) for y in range(sp.height) for x in range(sp.width)
+              if sp.getpixel((x, y))[3] > 128 and (glowing(sp.getpixel((x, y))) or lum(sp.getpixel((x, y))) > 175)}
+    groups = []
+    while bright:
+        todo, grp = [bright.pop()], []
+        while todo:
+            p = todo.pop()
+            grp.append(p)
+            for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)):
+                if q in bright:
+                    bright.discard(q)
+                    todo.append(q)
+        if len(grp) <= 6:
+            groups.append(grp)
+    return groups
+
+
+def shrink(sp, num, den):
+    """Resize by num/den without mixing colours: each pixel takes the commonest texel of its footprint (kept when at
+    least 40% of it is solid), the column map mirrored so a symmetric boss stays symmetric. Then every small bright
+    spot (an eye, a rune, a crystal) is put back at its own scaled place, at least one pixel, so two eyes never merge
+    into one and none is lost."""
+    w, h = sp.width * num // den, sp.height * num // den
+
+    def span(i, n, src):
+        a = i * src // n
+        return range(a, min(src, max(a + 1, (i + 1) * src // n)))
+    groups = _accents(sp)
+    spots = {p for grp in groups for p in grp}
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    for y in range(h):
+        for x in range(w):
+            xs = span(x, w, sp.width) if x < w / 2 else [sp.width - 1 - i for i in span(w - 1 - x, w, sp.width)]
+            ps = [(i, j) for j in span(y, h, sp.height) for i in xs]
+            solid = [p for p in ps if sp.getpixel(p)[3] > 128]
+            on = [sp.getpixel(p) for p in solid if p not in spots]
+            if on and len(solid) >= 0.4 * len(ps):
+                out.putpixel((x, y), Counter(on).most_common(1)[0][0])
+    for grp in groups:
+        x0, x1 = min(p[0] for p in grp), max(p[0] for p in grp) + 1
+        y0, y1 = min(p[1] for p in grp), max(p[1] for p in grp) + 1
+        cols = {p: sp.getpixel(p) for p in grp}
+        ox0, oy0 = int(x0 * num / den), int(y0 * num / den)
+        ow, oh = max(1, round((x1 - x0) * num / den)), max(1, round((y1 - y0) * num / den))
+        for oy in range(oy0, min(h, oy0 + oh)):
+            for ox in range(ox0, min(w, ox0 + ow)):
+                # the group's texels under this pixel (else the nearest one); a coloured glow beats a pale rim
+                fx, fy = span(ox, w, sp.width), span(oy, h, sp.height)
+                under = [q for q in grp if q[0] in fx and q[1] in fy]
+                if not under:
+                    cx, cy = (ox + 0.5) * den / num, (oy + 0.5) * den / num
+                    under = [min(grp, key=lambda q: abs(q[0] + 0.5 - cx) + abs(q[1] + 0.5 - cy))]
+                p = max(under, key=lambda q: (glowing(cols[q]), max(cols[q][:3]) - min(cols[q][:3]), lum(cols[q])))
+                out.putpixel((ox, oy), cols[p])
+    return out
+
+
 def scale_sym(sp, num, den):
     """Nearest-neighbour resize by num/den that keeps a symmetric sprite symmetric: the right half mirrors the
     left half's column map. No colours are mixed."""
@@ -129,16 +190,16 @@ def _hash(x, y, seed):
     return (v ^ (v >> 16)) / 0xFFFFFFFF
 
 
-def treeline(cv, base, seed, cols=TREE, tall=(8, 20), rim=None, glow_x=None):
+def treeline(cv, base, seed, cols=TREE, tall=(8, 20), rim=None, glow_x=None, lift=None):
     """A canopy edge along the bottom: rounded crowns of twilight oaks. The crown tops are rim-lit by the dusk glow
     (rim colour, strongest near glow_x), and the canopy is built of small leaf clumps, lit ones thinning out with
-    depth, so no area is one flat tone."""
+    depth, so no area is one flat tone. lift(x) adds height to the crown at x (taller woods framing a clearing)."""
     rnd = random.Random(seed)
     top = [cv.h] * cv.w
     x = -6
     while x < cv.w + 6:
         r = rnd.randint(4, 9)
-        hgt = rnd.randint(*tall)
+        hgt = rnd.randint(*tall) + (int(lift(x)) if lift else 0)
         cy = base - hgt + r
         for dx in range(-r, r + 1):
             xx = x + dx
@@ -304,22 +365,41 @@ def banner():
     return cv.im
 
 
+BOSS_SCALE = (3, 5)                # every boss at the same 3/5 of its in-game texel size
+GROUND = 78
+LIT_GROUND = [(22, 26, 30), (30, 40, 38), (44, 70, 56), (66, 102, 82)]
+
+
 def bosses():
-    """The four new bosses front-on along a twilight treeline, the title above them."""
+    """The four new bosses at one scale in a forest clearing: the Dread in the middle, the Keeper and Thorn on its
+    left, the Bog Brute on its right, all on one ground line under the title. Tall woods frame the clearing, the
+    dusk glow opens behind them and spills on the ground at their feet, fireflies drift in the woods."""
     cv = Canvas(256, 80)
-    twilight_sky(cv, 0, 80, horizon=72, glow=(128, 70, 140))
-    stars(cv, 140, 13, STAR, SKY[:5], ymax=30)
-    treeline(cv, 80, 33, cols=BACK_TREE, tall=(8, 16), rim=(104, 128, 112), glow_x=128)
-    line = [("dread", halve(boss_texels("dread")), 34), ("keeper", boss_texels("keeper"), 86),
-            ("thorn", boss_texels("thorn"), 170), ("bog_brute", halve(boss_texels("bog_brute")), 222)]
-    ground = 78
-    for name, sp, cx in line:
-        stamp(cv, sp, cx - sp.width // 2, ground - sp.height, outline=INK, shadow=SHADOW)
-    for x in range(256):  # the hedge strip they stand in
-        for y in range(ground - 1, 80):
-            cv.put(x, y, TREE[0] if y > ground else TREE[2] if dither(x, y, 0.5) else TREE[1])
-    m, w, h = ttf_mask("cinzel", "Twilight Reckoning", max_w=226, max_h=20)
-    mask_title(cv, m, (256 - w) // 2, 5, TITLE, INK, shadow=SHADOW)
+    twilight_sky(cv, 0, 80, horizon=70, glow=(128, 66, 120))
+    stars(cv, 150, 13, STAR, SKY[:5], ymax=40)
+    edge = lambda k: lambda x: k * min(1.0, max(0.0, (abs(x - 128) - 62) / 58)) ** 1.3  # noqa: E731
+    treeline(cv, 80, 33, cols=BACK_TREE, tall=(9, 15), rim=(104, 128, 112), glow_x=128, lift=edge(26))
+    treeline(cv, 80, 8, tall=(4, 8), rim=(44, 70, 56), glow_x=128, lift=edge(24))
+    sp = {n: shrink(boss_texels(n), *BOSS_SCALE) for n in ("thorn", "keeper", "dread", "bog_brute")}
+    gap = 6
+    dx = 128 - sp["dread"].width // 2
+    kx = dx - gap - sp["keeper"].width
+    xs = {"dread": dx, "keeper": kx, "thorn": kx - gap - sp["thorn"].width,
+          "bog_brute": dx + sp["dread"].width + gap}
+    left, right = xs["thorn"] - 3, xs["bog_brute"] + sp["bog_brute"].width + 3
+    for x in range(256):  # the clearing floor, lit by the glow under the bosses, dark in the woods
+        near = max(0.0, 1 - abs(x - 128) / 96)
+        for y in range(GROUND - 1, 80):
+            t = near * (1.0 if y < GROUND + 1 else 0.7 if y < GROUND + 3 else 0.4)
+            cv.put(x, y, ramp(LIT_GROUND, t, x, y) if t > 0.05 else TREE[0])
+    m, w, h = ttf_mask("cinzel", "Twilight Reckoning", max_w=226, max_h=17)
+    tx, ty = (256 - w) // 2, 2
+    covered = {(x + tx, y + ty) for x, y in m}
+    fireflies(cv, 26, 5, (4, 40, 251, 78), avoid=lambda x, y: left <= x <= right or any(
+        (x + ax, y + ay) in covered for ax in (-2, 0, 2) for ay in (-2, 0, 2)))
+    for n in ("thorn", "keeper", "dread", "bog_brute"):
+        stamp(cv, sp[n], xs[n], GROUND - sp[n].height, outline=INK, shadow=SHADOW)
+    mask_title(cv, m, tx, ty, TITLE, INK, shadow=SHADOW)
     return cv.im
 
 
