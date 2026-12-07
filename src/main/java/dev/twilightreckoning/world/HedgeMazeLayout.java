@@ -286,6 +286,8 @@ public final class HedgeMazeLayout {
             posts.add(new int[] {x, z});
         }
         // chests and spawners in dead ends, lanterns tucked into hedge faces
+        List<int[]> ends = new ArrayList<>();
+        boolean chest = false;
         for (int i = 0; i < n; i++) {
             for (int j = 0; j < n; j++) {
                 if (keep[i][j]) {
@@ -304,11 +306,43 @@ public final class HedgeMazeLayout {
                     continue;
                 }
                 deadEnds++;
+                ends.add(new int[] {x, z});
                 if (r < 0.55) {
                     set(x, z, CHEST);
+                    chest = true;
                 } else if (r < 0.80) {
                     set(x, z, SPAWNER);
                 }
+            }
+        }
+        // every maze holds at least one chest
+        if (!chest && !ends.isEmpty()) {
+            int[] e = ends.get(rng.nextInt(ends.size()));
+            set(e[0], e[1], CHEST);
+            chest = true;
+        }
+        if (!chest) {
+            // no dead ends: a chest on open lawn whose eight neighbours stay walkable, so it blocks no path
+            List<int[]> open = new ArrayList<>();
+            for (int x = 1; x < size - 1; x++) {
+                for (int z = 1; z < size - 1; z++) {
+                    if (at(x, z) != LAWN) {
+                        continue;
+                    }
+                    boolean clear = true;
+                    for (int dx = -1; dx <= 1 && clear; dx++) {
+                        for (int dz = -1; dz <= 1 && clear; dz++) {
+                            clear = walkable(at(x + dx, z + dz));
+                        }
+                    }
+                    if (clear) {
+                        open.add(new int[] {x, z});
+                    }
+                }
+            }
+            if (!open.isEmpty()) {
+                int[] e = open.get(rng.nextInt(open.size()));
+                set(e[0], e[1], CHEST);
             }
         }
         for (int i = 0; i < size; i++) {
