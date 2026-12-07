@@ -21,8 +21,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import twilightforest.entity.boss.BaseTFBoss;
 
 /**
- * Boss bags through Fundamentum. Only loaded when Fundamentum is present; nothing else in the mod names this class's
- * imports.
+ * Boss bags through Fundamentum, a required dependency.
  *
  * <p>Which bosses get a bag, the bag item and what it holds are data: {@code data/twilightreckoning/fundamentum/boss_bags/}
  * names each boss (Twilight Forest's and this mod's own) and its table under {@code data/twilightreckoning/loot_table/boss_bag/}. Fundamentum's own handling would

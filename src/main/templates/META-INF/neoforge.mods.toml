@@ -1,6 +1,6 @@
 modLoader = "javafml"
 license = "${mod_license}"
-issueTrackerURL="https://github.com/Oculifelis/TwilightReckoning/issues"
+issueTrackerURL="https://github.com/Oculifelis/TwilightReckoning-Source/issues"
 
 [[mods]]
 modId = "${mod_id}"
@@ -8,6 +8,8 @@ version = "${mod_version}"
 displayName = "${mod_name}"
 authors = "${mod_authors}"
 description = '''${mod_description}'''
+logoFile = "twilightreckoning_logo.png"
+displayURL = "https://github.com/Oculifelis/TwilightReckoning-Source"
 
 [[dependencies.${mod_id}]]
 modId = "neoforge"
@@ -32,7 +34,7 @@ side = "BOTH"
 
 [[dependencies.${mod_id}]]
 modId = "fundamentum"
-type = "optional"
+type = "required"
 versionRange = "${fundamentum_range}"
 ordering = "AFTER"
 side = "BOTH"

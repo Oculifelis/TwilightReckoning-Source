@@ -24,13 +24,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * Headless check of the boss bags (Twilight Forest bosses and this mod's own). Only registered with TR_SELFTEST=lootbag. Logs "BAGTEST" lines. Names no Fundamentum
- * class, so it runs the same with Fundamentum missing (and then expects no bag).
+ * Headless check of the boss bags (Twilight Forest bosses and this mod's own). Only registered with TR_SELFTEST=lootbag. Logs "BAGTEST" lines.
+ * Fundamentum is required, so every boss must have a bag entry and both killed bosses must leave one.
  */
 public final class LootBagSelfTest {
     private static final String[] BOSSES = {"lich", "naga", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti", "snow_queen",
@@ -39,7 +38,6 @@ public final class LootBagSelfTest {
 
     private static int tick;
     private static boolean done;
-    private static boolean fundamentum;
     private static LivingEntity boss;
     /** One of this mod's own bosses, killed beside the Minoshroom to check its bag drops too. */
     private static LivingEntity ownBoss;
@@ -73,6 +71,15 @@ public final class LootBagSelfTest {
             return;
         }
         int t = tick - 60;
+        if (t == 10) {
+            // Again once the forced chunks' entities have loaded.
+            int cleared = 0;
+            for (ItemEntity old : level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(20))) {
+                old.discard();
+                cleared++;
+            }
+            log("cleared " + cleared + " more old item entities");
+        }
         if (t == 20) {
             for (LivingEntity b : List.of(boss, ownBoss)) {
                 b.setHealth(1.0f);
@@ -100,8 +107,6 @@ public final class LootBagSelfTest {
     }
 
     private static void setUp(MinecraftServer server, ServerLevel level) {
-        fundamentum = ModList.get().isLoaded("fundamentum");
-        log("fundamentum=" + fundamentum);
         server.setDifficulty(Difficulty.HARD, true);
         BlockPos spawn = level.getRespawnData().pos();
         level.getChunk(spawn);
@@ -120,26 +125,31 @@ public final class LootBagSelfTest {
                 }
             }
         }
+        // The test world is kept between runs: clear bags and items left by earlier runs so only this run's drops count.
+        int cleared = 0;
+        for (ItemEntity old : level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(20))) {
+            old.discard();
+            cleared++;
+        }
+        log("cleared " + cleared + " old item entities");
         player = FakePlayerFactory.get(level, new GameProfile(UUID.nameUUIDFromBytes(new byte[] {42}), "trbag"));
         player.getAbilities().invulnerable = false;
         player.snapTo(at.getX() + 4.5, at.getY(), at.getZ() + 0.5, 0, 0);
 
-        if (fundamentum) {
-            for (String b : BOSSES) {
-                Identifier id = b.contains(":") ? Identifier.parse(b) : Identifier.fromNamespaceAndPath("twilightforest", b);
-                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(id);
-                boolean has = FundamentumBags.hasBag(type);
-                List<ItemStack> got = new ArrayList<>();
-                try {
-                    got = FundamentumBags.roll(level, player, type);
-                } catch (RuntimeException e) {
-                    log("roll " + b + " threw " + e);
-                }
-                if (!has || got.isEmpty()) {
-                    fail = true;
-                }
-                log("roll " + b + " entry=" + has + " items=" + got.size() + " " + got);
+        for (String b : BOSSES) {
+            Identifier id = b.contains(":") ? Identifier.parse(b) : Identifier.fromNamespaceAndPath("twilightforest", b);
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(id);
+            boolean has = FundamentumBags.hasBag(type);
+            List<ItemStack> got = new ArrayList<>();
+            try {
+                got = FundamentumBags.roll(level, player, type);
+            } catch (RuntimeException e) {
+                log("roll " + b + " threw " + e);
             }
+            if (!has || got.isEmpty()) {
+                fail = true;
+            }
+            log("roll " + b + " entry=" + has + " items=" + got.size() + " " + got);
         }
 
         EntityType<?> mino = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath("twilightforest", "minoshroom"));
@@ -181,12 +191,12 @@ public final class LootBagSelfTest {
                 }
             }
         }
-        // One bag from the Minoshroom and one from the Keeper.
-        boolean bagOk = fundamentum ? bags == 2 : bags == 0;
+        // Bags are always given: one from the Minoshroom and one from the Keeper.
+        boolean bagOk = bags == 2;
         boolean tfOk = containerItems > 0 || other > 0;
         log("dead=" + boss.isDeadOrDying() + " keeperDead=" + ownBoss.isDeadOrDying() + " deadAt=" + deadAt + " bags=" + bags + " looseItems=" + other
                 + " containers=" + containers + " containerItems=" + containerItems + " seen=" + names);
-        log("RESULT " + (bagOk && tfOk && !fail ? "PASS" : "FAIL") + " fundamentum=" + fundamentum + " bagOk=" + bagOk + " tfLootOk=" + tfOk
+        log("RESULT " + (bagOk && tfOk && !fail ? "PASS" : "FAIL") + " bagOk=" + bagOk + " tfLootOk=" + tfOk
                 + " rollsOk=" + !fail);
     }
 }
