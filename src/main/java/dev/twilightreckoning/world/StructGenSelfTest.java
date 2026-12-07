@@ -639,7 +639,7 @@ public final class StructGenSelfTest {
             spawn.setAccessible(true);
             type.setAccessible(true);
             net.minecraft.world.entity.EntityType<?> bossType = (net.minecraft.world.entity.EntityType<?>) type.get(be);
-            // the test chunks are generated but not entity-loaded, so the boss is caught as it joins the level
+            // the test chunks are built but not entity-loaded, so the boss is caught as it joins the level
             listenForJoins();
             List<net.minecraft.world.entity.Entity> joined = new ArrayList<>();
             JOINED = joined;

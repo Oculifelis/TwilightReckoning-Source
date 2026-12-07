@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.level.ChunkPos;
@@ -28,12 +29,17 @@ import twilightforest.world.components.structures.util.StructureHints;
  * structure from a weighted list. Keeps Twilight Forest's progression lock, controlled spawns, hints and conquest.
  */
 public final class BlueprintStructure extends ControlledSpawningStructure {
-    /** The structure's own settings: variants to pick from, how wide the ground is read, and a height shift. */
-    public record Layout(WeightedList<String> variants, int radius, int yOffset) {
+    /**
+     * The structure's own settings: variants to pick from, how wide the ground is read, a height shift, and whether the
+     * biome is read at the structure's own centre rather than as the main biome of its landmark cell (for narrow
+     * biomes such as the Thornlands band).
+     */
+    public record Layout(WeightedList<String> variants, int radius, int yOffset, boolean centreBiomeOnly) {
         static final MapCodec<Layout> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             WeightedList.codec(Codec.STRING).fieldOf("variants").forGetter(Layout::variants),
             Codec.intRange(4, 96).optionalFieldOf("terrain_radius", 32).forGetter(Layout::radius),
-            Codec.intRange(-64, 64).optionalFieldOf("y_offset", 0).forGetter(Layout::yOffset)).apply(i, Layout::new));
+            Codec.intRange(-64, 64).optionalFieldOf("y_offset", 0).forGetter(Layout::yOffset),
+            Codec.BOOL.optionalFieldOf("centre_biome_only", false).forGetter(Layout::centreBiomeOnly)).apply(i, Layout::new));
     }
 
     public static final MapCodec<BlueprintStructure> CODEC = RecordCodecBuilder.mapCodec(i -> controlledSpawningCodec(i)
@@ -68,6 +74,20 @@ public final class BlueprintStructure extends ControlledSpawningStructure {
             throw new IllegalStateException("Unknown structure variant " + key);
         }
         return key;
+    }
+
+    @Override
+    public Optional<GenerationStub> findValidGenerationPoint(GenerationContext context) {
+        if (!layout.centreBiomeOnly()) {
+            return super.findValidGenerationPoint(context);
+        }
+        // Twilight Forest normally tests the main biome of the whole landmark cell; a narrow biome such as the
+        // Thornlands band never is one, so here the biome is read at the structure's own start point instead.
+        return findGenerationPoint(context).filter(stub -> {
+            BlockPos p = stub.position();
+            return context.validBiome().test(context.biomeSource().getNoiseBiome(
+                QuartPos.fromBlock(p.getX()), QuartPos.fromBlock(p.getY()), QuartPos.fromBlock(p.getZ()), context.randomState().sampler()));
+        });
     }
 
     @Override
