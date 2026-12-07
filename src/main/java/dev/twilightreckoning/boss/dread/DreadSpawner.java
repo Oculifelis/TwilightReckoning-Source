@@ -32,8 +32,8 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * Puts the Dread in the Final Castle. Twilight Forest builds the castle's boss gazebo with a stand-in: a "Final Castle
- * WIP." sign held by an interaction entity tagged {@code final_castle_wip}. When that stand-in loads it is swapped for
+ * Puts the Dread in the Final Castle. The castle's boss terrace (the template at Twilight Forest's gazebo key) carries a
+ * stand-in: an interaction entity tagged {@code final_castle_wip}, as Twilight Forest's own gazebo did. When that stand-in loads it is swapped for
  * Twilight Forest's own Final Castle boss spawner block, which on its own never spawns anything. Players near any block
  * in the {@code twilightreckoning:dread_spawners} tag then get what Twilight Forest's other boss spawners do: the boss
  * appears on the spawner with its home there, and the spawner breaks. The rest of the castle is left as built.
