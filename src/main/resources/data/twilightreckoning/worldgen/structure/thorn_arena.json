@@ -6,6 +6,7 @@
       "weight": 1
     }
   ],
+  "advancements_required": [],
   "biomes": "#twilightreckoning:has_structure/thorn_arena",
   "center_in_chunk": true,
   "controlled_spawns": {

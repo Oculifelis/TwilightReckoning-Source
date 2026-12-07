@@ -6,6 +6,7 @@
       "weight": 1
     }
   ],
+  "advancements_required": [],
   "biomes": "#twilightreckoning:has_structure/sunken_bog_ruin",
   "center_in_chunk": true,
   "controlled_spawns": {
