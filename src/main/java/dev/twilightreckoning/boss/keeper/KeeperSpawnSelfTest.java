@@ -156,6 +156,7 @@ public final class KeeperSpawnSelfTest {
         }
         if (tick == 80) {
             BoundingBox box = StructureBossSpawns.box(start);
+            StructureBossSpawns.done(level).forget(StructureBossSpawns.key(StructureBossSpawns.ENTRIES.get(0), start));
             NewBossEntity outside = StructureBossSpawns.checkAt(level, new BlockPos(box.maxX() + 12, box.minY() + 4, box.maxZ() + 12));
             check("no_spawn_outside", outside == null && keepers(level).isEmpty(), "keepers=" + keepers(level).size());
             NewBossEntity b = StructureBossSpawns.checkAt(level, new BlockPos(box.minX() + 2, box.minY() + 4, box.minZ() + 2));
