@@ -1,25 +1,71 @@
 {
-  "type": "twilightreckoning:lich_tower",
-  "gates": [
-    {"data": "g1", "weight": 1},
-    {"data": "g2", "weight": 1},
-    {"data": "g3", "weight": 1}
+  "type": "twilightreckoning:blueprint",
+  "variants": [
+    {
+      "data": "lich/a",
+      "weight": 1
+    },
+    {
+      "data": "lich/b",
+      "weight": 1
+    },
+    {
+      "data": "lich/c",
+      "weight": 1
+    }
   ],
-  "advancements_required": ["twilightforest:progress_naga"],
+  "advancements_required": [
+    "twilightforest:progress_naga"
+  ],
   "biomes": "#twilightforest:valid_lich_tower_biomes",
   "controlled_spawns": {
     "ambient_spawns": [],
     "labelled_monster_spawns": {
       "0": [
-        {"type": "twilightforest:rising_zombie", "maxCount": 2, "minCount": 1, "weight": 2}
+        {
+          "type": "twilightforest:rising_zombie",
+          "maxCount": 2,
+          "minCount": 1,
+          "weight": 2
+        }
       ],
       "1": [
-        {"type": "minecraft:zombie", "maxCount": 2, "minCount": 1, "weight": 10},
-        {"type": "minecraft:skeleton", "maxCount": 2, "minCount": 1, "weight": 10},
-        {"type": "minecraft:creeper", "maxCount": 1, "minCount": 1, "weight": 1},
-        {"type": "minecraft:enderman", "maxCount": 2, "minCount": 1, "weight": 1},
-        {"type": "twilightforest:death_tome", "maxCount": 3, "minCount": 2, "weight": 10},
-        {"type": "minecraft:witch", "maxCount": 1, "minCount": 1, "weight": 1}
+        {
+          "type": "minecraft:zombie",
+          "maxCount": 2,
+          "minCount": 1,
+          "weight": 10
+        },
+        {
+          "type": "minecraft:skeleton",
+          "maxCount": 2,
+          "minCount": 1,
+          "weight": 10
+        },
+        {
+          "type": "minecraft:creeper",
+          "maxCount": 1,
+          "minCount": 1,
+          "weight": 1
+        },
+        {
+          "type": "minecraft:enderman",
+          "maxCount": 2,
+          "minCount": 1,
+          "weight": 1
+        },
+        {
+          "type": "twilightforest:death_tome",
+          "maxCount": 3,
+          "minCount": 2,
+          "weight": 10
+        },
+        {
+          "type": "minecraft:witch",
+          "maxCount": 1,
+          "minCount": 1,
+          "weight": 1
+        }
       ]
     },
     "water_spawns": []
@@ -34,18 +80,38 @@
   "hint_creature": {
     "hint_item": {
       "components": {
-        "minecraft:item_name": {"translate": "twilightforest.book.lichtower"},
+        "minecraft:item_name": {
+          "translate": "twilightforest.book.lichtower"
+        },
         "minecraft:written_book_content": {
           "author": "twilightforest.book.author",
           "generation": 3,
           "pages": [
-            {"raw": {"translate": "twilightforest.book.lichtower.1"}},
-            {"raw": {"translate": "twilightforest.book.lichtower.2"}},
-            {"raw": {"translate": "twilightforest.book.lichtower.3"}},
-            {"raw": {"translate": "twilightforest.book.lichtower.4"}}
+            {
+              "raw": {
+                "translate": "twilightforest.book.lichtower.1"
+              }
+            },
+            {
+              "raw": {
+                "translate": "twilightforest.book.lichtower.2"
+              }
+            },
+            {
+              "raw": {
+                "translate": "twilightforest.book.lichtower.3"
+              }
+            },
+            {
+              "raw": {
+                "translate": "twilightforest.book.lichtower.4"
+              }
+            }
           ],
           "resolved": true,
-          "title": {"raw": ""}
+          "title": {
+            "raw": ""
+          }
         },
         "twilightforest:translatable_book": {}
       },
@@ -54,14 +120,38 @@
     "hint_mob": "twilightforest:kobold"
   },
   "spawn_overrides": {
-    "ambient": {"bounding_box": "full", "spawns": []},
-    "axolotls": {"bounding_box": "full", "spawns": []},
-    "creature": {"bounding_box": "full", "spawns": []},
-    "misc": {"bounding_box": "full", "spawns": []},
-    "monster": {"bounding_box": "full", "spawns": []},
-    "underground_water_creature": {"bounding_box": "full", "spawns": []},
-    "water_ambient": {"bounding_box": "full", "spawns": []},
-    "water_creature": {"bounding_box": "full", "spawns": []}
+    "ambient": {
+      "bounding_box": "full",
+      "spawns": []
+    },
+    "axolotls": {
+      "bounding_box": "full",
+      "spawns": []
+    },
+    "creature": {
+      "bounding_box": "full",
+      "spawns": []
+    },
+    "misc": {
+      "bounding_box": "full",
+      "spawns": []
+    },
+    "monster": {
+      "bounding_box": "full",
+      "spawns": []
+    },
+    "underground_water_creature": {
+      "bounding_box": "full",
+      "spawns": []
+    },
+    "water_ambient": {
+      "bounding_box": "full",
+      "spawns": []
+    },
+    "water_creature": {
+      "bounding_box": "full",
+      "spawns": []
+    }
   },
   "step": "surface_structures",
   "structure_icon": "twilightforest:lich_tower",
