@@ -145,6 +145,10 @@ def surface_ruin(w, cx, cz, g, size=7, tall=(9, 5, 12, 3), arch=True):
         for y in range(g + 1, g + 6):
             w.clear(y, w.rect(cx - 1, cx + 1, cz + size - 1, cz + size + 1))
         w.layer(g + 6, w.rect(cx - 2, cx + 2, cz + size, cz + size), "trim")
+        for x in (cx - 2, cx + 2):   # jambs carry the lintel where the broken wall is lower
+            for y in range(g + 1, g + 6):
+                if w.get(x, y, cz + size) in (None, "air"):
+                    w.put(x, y, cz + size, RUIN[0][0] if hsh(x, y, cz + size, 1) < 0.45 else RUIN[1][0])
     # fallen blocks around
     rng = np.random.default_rng(cx + cz)
     for _ in range(30):

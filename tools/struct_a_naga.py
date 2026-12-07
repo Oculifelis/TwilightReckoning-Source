@@ -76,7 +76,10 @@ def court_wall(w, half, H, thick=3, every=11, decayed=0.0, gate=7, seed=0):
     w.layer(G + H + 1, cap, P.slab("coping") if not decayed else P.slab("wall_decayed"))
     # outward drip course of upside-down stairs
     outer = sq(w, half + 1) & ~sq(w, half)
-    w.stairs_layer(G + H, outer & (hsh(w.XX, 0, w.ZZ) > (decayed * 1.5)), C, C, P.base("wall"), "top", outward=True)
+    # only where the wall behind still reaches that height
+    held = ndimage.binary_dilation(ring & (top >= H), structure=ndimage.generate_binary_structure(2, 1))
+    w.stairs_layer(G + H, outer & held & (hsh(w.XX, 0, w.ZZ) > (decayed * 1.5)), C, C, P.base("wall"), "top",
+                   outward=True)
     # serpent pillars, sticking out both faces
     k = -half
     while k <= half:

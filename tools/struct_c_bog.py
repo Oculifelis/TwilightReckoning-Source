@@ -112,7 +112,7 @@ def puddles(w, y, n, rmin, rmax, salt):
 def moss_drape(w, mask, y, salt):
     xs, zs = np.nonzero(mask)
     for x, z in zip(xs, zs):
-        if hsh(x, y, z, salt) < 0.25 and w.get(x, y + 1, z) in (None, "air", "water"):
+        if hsh(x, y, z, salt) < 0.25 and w.get(x, y + 1, z) in (None, "air", "water")                 and w.get(x, y, z) not in (None, "air", "water"):   # only on something to lie on
             w.put(x, y + 1, z, "L:moss_block:bottom")
 
 
@@ -139,9 +139,10 @@ def build_A():
                 top = FY + 1 + int(hsh(x, 2, z, 64) * 2)
             sc.column(w, x, z, FY + 1, top, R("pillar"))
             if top >= FY + 5:
-                for d in range(-2, 3):
+                for d in (0, -1, -2, 1, 2):   # out from the pillar, a run stops at its first gap
                     px, pz = (x + d, z) if abs(z - C) == 16 else (x, z + d)
-                    if hsh(px, 5, pz, 65) < 0.7:
+                    qx, qz = (x + d - (d > 0) + (d < 0), z) if abs(z - C) == 16 else (x, z + d - (d > 0) + (d < 0))
+                    if hsh(px, 5, pz, 65) < 0.7 and (d == 0 or w.get(qx, FY + 6, qz) not in (None, "air")):
                         w.put(px, FY + 6, pz, one("brick", px, FY + 6, pz))
     for y in range(FY + 6, FY + 7):   # walk roof over the cloister walk where it still stands
         band = w.rect(C - 19, C + 19, C - 19, C + 19) & ~w.rect(C - 16, C + 16, C - 16, C + 16)
@@ -156,10 +157,22 @@ def build_A():
     for (x0, x1, z0, z1) in ((C - 2, C + 2, C + 19, C + 21), (C - 2, C + 2, C - 21, C - 19)):   # gates
         for y in range(FY + 1, FY + 8):
             w.clear(y, w.rect(x0, x1, z0, z1))
+        for y in range(FY + 8, FY + 14):   # a lintel stays only where it reaches a side of the gate
+            for z in range(z0, z1 + 1):
+                run = []
+                for x in range(x0 - 1, x1 + 2):
+                    if w.get(x, y, z) not in (None, "air"):
+                        run.append(x)
+                        continue
+                    if run and run[0] >= x0:
+                        for rx in run:
+                            w.put(rx, y, z, "air")
+                    run = []
     for z in range(C + 21, C + 40):   # stepping-stone path in from the south
         if z % 3:
             for x in range(C - 1, C + 2):
-                w.put(x, G, z, one("wall", x, G, z))
+                for y in range(min(int(w.H[x, z]), G), G + 1):   # stones stand on the bog bottom
+                    w.put(x, y, z, one("wall", x, y, z))
     moss_drape(w, w.rect(C - 20, C + 20, C - 20, C + 20), FY + 6, 68)
     info = {"cams": {
         "overview": {"eye": (C + 70, G + 46, C + 82), "target": (C, G + 2, C), "fov": 56, "fog": 260},
