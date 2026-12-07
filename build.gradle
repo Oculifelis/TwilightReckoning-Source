@@ -15,6 +15,8 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 repositories {
     mavenCentral()
+    // Fundamentum, the shared core mod (local repo). Required dependency: the boss bags use it.
+    maven { url = 'file:///H:/AI_MC_Modding/Fundamentum/repo'; content { includeGroup 'com.fundamentum' } }
 }
 
 configurations {
@@ -22,22 +24,15 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
-// Twilight Forest (required at runtime) and Fundamentum (optional) are taken as jars in libs/, which is not committed.
+// Twilight Forest (required at runtime) is taken as a jar in libs/, which is not committed.
 def twilightJar = file("libs/${twilightforest_file}")
-def fundamentumJar = file("libs/${fundamentum_file}")
-[twilightJar, fundamentumJar].each { f ->
-    if (!f.exists()) throw new GradleException("Twilight Reckoning needs libs/${f.name} to build.")
-}
+if (!twilightJar.exists()) throw new GradleException("Twilight Reckoning needs libs/${twilightJar.name} to build.")
 
 dependencies {
     compileOnly files(twilightJar)
     localRuntime files(twilightJar)
-    // Fundamentum is optional for this mod: only touched from dev.twilightreckoning.compat when it is loaded.
-    compileOnly files(fundamentumJar)
-    // TR_NO_FUNDAMENTUM=1 leaves it out of the dev runs, to check the mod loads without it.
-    if (!System.getenv('TR_NO_FUNDAMENTUM')) {
-        localRuntime files(fundamentumJar)
-    }
+    // Fundamentum is required (boss bags). Curios, which it needs, comes from libs/extra.
+    implementation("com.fundamentum:fundamentum-neoforge:${fundamentum_version}") { transitive = false }
     localRuntime fileTree('libs/extra') { include '*.jar' }
 }
 

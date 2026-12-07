@@ -6,7 +6,6 @@ import dev.twilightreckoning.boss.lich.LichSelfTest;
 import dev.twilightreckoning.registry.TRStructures;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 
@@ -47,11 +46,7 @@ public final class TwilightReckoning {
                 NeoForge.EVENT_BUS.register(LichSelfTest.class);
             }
         }
-        boolean fundamentum = ModList.get().isLoaded("fundamentum");
-        if (fundamentum) {
-            // Kept behind the check: the class names Fundamentum types, which are missing without it.
-            dev.twilightreckoning.compat.FundamentumBags.register();
-        }
-        LOG.info("Twilight Reckoning loaded (Fundamentum extras {})", fundamentum ? "on" : "off");
+        dev.twilightreckoning.compat.FundamentumBags.register();
+        LOG.info("Twilight Reckoning loaded");
     }
 }

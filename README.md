@@ -30,7 +30,7 @@ Every boss has a handmade boss bar.
 
 ## Boss bags
 
-With Fundamentum installed, every boss drops a bag with Twilight Forest materials and vanilla supplies, and sometimes a rare piece of gear.
+Every boss drops a bag with Twilight Forest materials and vanilla supplies, and sometimes a rare piece of gear.
 
 When these mods are installed, the bags also hold rewards from them.
 
@@ -55,7 +55,7 @@ Datapacks can change the following.
 - Minecraft 26.1.2
 - NeoForge
 - Twilight Forest 4.9 or newer
-- Fundamentum 1.35.0 or newer is optional
+- Fundamentum 2.4.2 or newer
 
 ## Credits
 

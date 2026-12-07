@@ -12,3 +12,5 @@ libs/
 review/
 tools/out/
 __pycache__/
+branding/
+tools/bossmodels/*_out/
