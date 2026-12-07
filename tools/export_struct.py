@@ -65,6 +65,9 @@ THIN_IDS = ("air", "candle", "lantern", "chain", "torch", "cobweb", "fence", "ba
             "campfire", "water", "lava", "fire", "roots", "slab", "stairs", "wall", "spawner", "snow")
 
 
+SHAPE_FALLBACK = {("moss_block", "slab"): "minecraft:moss_carpet"}
+
+
 class Ctx:
     """one structure variant being exported: role table, names and the grid"""
 
@@ -101,7 +104,9 @@ class Ctx:
         for c in (p + "_" + shape, p[:-1] + "_" + shape if p.endswith("s") else None, p.replace("_planks", "") + "_" + shape):
             if c and f"{ns}:{c}" in KNOWN:
                 return f"{ns}:{c}"
-        return f"minecraft:{p}_{shape}"
+        fb = SHAPE_FALLBACK.get((p, shape), f"minecraft:stone_brick_{shape}")
+        self.missing.add(f"{base}:{shape} -> {fb}")
+        return fb
 
 
 class Grid:
@@ -388,9 +393,9 @@ def parse_java():
     import re
     src = open(JAVA).read()
     out = {}
-    for m in re.finditer(r'Map\.entry\("([^"]+)", List\.of\((.*?)\)\)', src, re.S):
+    for m in re.finditer(r'Map\.entry\("([^"]+)", List\.of\((.*?)\)\)\)', src, re.S):
         out[m.group(1)] = [(a, int(b), int(c), int(d), e == "true") for a, b, c, d, e in
-                           re.findall(r'new Tile\("([^"]+)", (-?\d+), (-?\d+), (-?\d+), (\w+)\)', m.group(2))]
+                           re.findall(r'new Tile\("([^"]+)", (-?\d+), (-?\d+), (-?\d+), (true|false)', m.group(2))]
     return out
 
 
