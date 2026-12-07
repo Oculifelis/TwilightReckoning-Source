@@ -1,0 +1,36 @@
+{
+  "roles": {
+    "border": {
+      "default": "twilightforest:mazestone_border",
+      "blocks": []
+    },
+    "floor": {
+      "default": "twilightforest:mazestone_mosaic",
+      "blocks": []
+    },
+    "worn": {
+      "default": "twilightforest:cracked_mazestone",
+      "blocks": []
+    },
+    "moss": {
+      "default": "twilightforest:mossy_mazestone",
+      "blocks": []
+    },
+    "pillar_base": {
+      "default": "twilightforest:cut_mazestone",
+      "blocks": []
+    },
+    "pillar": {
+      "default": "twilightforest:decorative_mazestone",
+      "blocks": []
+    },
+    "light": {
+      "default": "minecraft:jack_o_lantern",
+      "blocks": []
+    },
+    "pillar_top": {
+      "default": "twilightforest:mazestone_brick",
+      "blocks": []
+    }
+  }
+}

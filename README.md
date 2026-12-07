@@ -75,8 +75,8 @@ the same file replaces roles one at a time.
 - `default` is the block the structure is built with.
 - `blocks` is a weighted list of blocks placed instead. Stairs, slabs and walls follow along when the picked block has them.
 - An entry with `requires_mod` is skipped when that mod is missing. An empty list keeps the default.
-- Palettes ship for the Naga Courtyard, Hedge Maze, Lich Tower, Hydra Lair, Knight Stronghold, Dark Tower, Yeti Lair,
-  Aurora Palace, Thorn arena and Bog Brute ruin.
+- Palettes ship for the Naga Courtyard, Hedge Maze, Labyrinth boss hall, Lich Tower, Hydra Lair, Knight Stronghold,
+  Dark Tower, Yeti Lair, Aurora Palace, Thorn arena and Bog Brute ruin.
 
 ## Requirements
 
