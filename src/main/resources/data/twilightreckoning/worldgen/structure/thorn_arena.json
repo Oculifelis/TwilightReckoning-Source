@@ -17,5 +17,6 @@
   "spawn_overrides": {},
   "step": "top_layer_modification",
   "terrain_adaptation": "beard_thin",
-  "terrain_radius": 24
+  "terrain_radius": 24,
+  "centre_biome_only": true
 }

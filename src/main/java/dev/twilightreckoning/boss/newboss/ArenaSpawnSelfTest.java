@@ -387,7 +387,10 @@ public final class ArenaSpawnSelfTest {
         ChunkAccess chunk = tf.getChunk(cp.x(), cp.z());
         StructureStart s = chunk.getStartForStructure(h.value());
         if (s == null || !s.isValid()) {
-            log("INFO candidate " + cp + " has no start (spot outside the biome after height projection)");
+            int bx = cp.getMiddleBlockX();
+            int bz = cp.getMiddleBlockZ();
+            int top = tf.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, bx, bz);
+            log("INFO candidate " + cp + " has no start; surface y=" + top + " biome there=" + tf.getBiome(new BlockPos(bx, top, bz)).getRegisteredName());
             return false;
         }
         BoundingBox box = s.getBoundingBox();
@@ -400,9 +403,14 @@ public final class ArenaSpawnSelfTest {
         }
         long ms = (System.nanoTime() - t0) / 1_000_000;
         BoundingBox pieces = StructureBossSpawns.box(s);
-        BlockPos mid = new BlockPos((pieces.minX() + pieces.maxX()) / 2, pieces.minY() + 3, (pieces.minZ() + pieces.maxZ()) / 2);
+        // A tiled structure's box is uneven (terrain skirts, outer rings), so its own centre is used where it has one.
+        BlockPos mid = s.getPieces().getFirst() instanceof dev.twilightreckoning.world.BlueprintPiece bp ? bp.centre().above()
+            : new BlockPos((pieces.minX() + pieces.maxX()) / 2, pieces.minY() + 3, (pieces.minZ() + pieces.maxZ()) / 2);
         log("INFO twilight structure at " + pieces + " biome=" + tf.getBiome(mid).getRegisteredName() + " made in " + ms + " ms, ring " + ring);
-        check("tf_found_in_biome", tf.getBiome(mid).is(ResourceKey.create(Registries.BIOME, biomeId)), "at=" + mid);
+        // The noise biome is what placement reads; the zoomed biome can land one cell over at a narrow biome's edge.
+        Holder<Biome> midBiome = tf.getChunkSource().getGenerator().getBiomeSource().getNoiseBiome(mid.getX() >> 2, mid.getY() >> 2, mid.getZ() >> 2,
+            tf.getChunkSource().randomState().sampler());
+        check("tf_found_in_biome", midBiome.is(ResourceKey.create(Registries.BIOME, biomeId)), "at=" + mid + " biome=" + midBiome.getRegisteredName());
         // The biome's own growth (Thornlands thorns) can stand in the box too, so only the low end counts here.
         int markers = count(tf, pieces, marker);
         check("tf_blocks_placed", markers >= markerMin, marker.getPath() + "=" + markers);
