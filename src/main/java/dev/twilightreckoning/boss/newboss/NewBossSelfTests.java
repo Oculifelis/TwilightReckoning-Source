@@ -14,6 +14,7 @@ public final class NewBossSelfTests {
             case "thorn" -> dev.twilightreckoning.boss.thorn.ThornSelfTest.class;
             case "bog_brute" -> dev.twilightreckoning.boss.bogbrute.BogBruteSelfTest.class;
             case "dread_spawn" -> dev.twilightreckoning.boss.dread.DreadSpawnSelfTest.class;
+            case "structgen" -> dev.twilightreckoning.world.StructGenSelfTest.class;
             case "keeper_spawn" -> dev.twilightreckoning.boss.keeper.KeeperSpawnSelfTest.class;
             case "thorn_spawn" -> new ArenaSpawnSelfTest("THORNSPAWN", dev.twilightreckoning.boss.thorn.ThornEntity.NAME, "thorn_arena",
                     "twilightforest:thornlands", "twilightforest:brown_thorns", 200, 400, 0.95);
