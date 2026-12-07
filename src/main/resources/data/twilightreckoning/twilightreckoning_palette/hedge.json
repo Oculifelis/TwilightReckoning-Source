@@ -1,0 +1,95 @@
+{
+  "roles": {
+    "hedge": {
+      "default": "twilightforest:hedge",
+      "blocks": []
+    },
+    "floor": {
+      "default": "minecraft:grass_block",
+      "blocks": [
+        {
+          "block": "minecraft:grass_block",
+          "weight": 22
+        },
+        {
+          "block": "minecraft:moss_block",
+          "weight": 2
+        },
+        {
+          "block": "minecraft:coarse_dirt",
+          "weight": 1
+        }
+      ]
+    },
+    "path": {
+      "default": "minecraft:mossy_cobblestone",
+      "blocks": [
+        {
+          "block": "minecraft:mossy_cobblestone",
+          "weight": 5
+        },
+        {
+          "block": "minecraft:cobblestone",
+          "weight": 3
+        },
+        {
+          "block": "minecraft:gravel",
+          "weight": 2
+        }
+      ]
+    },
+    "wall": {
+      "default": "minecraft:mossy_stone_bricks",
+      "blocks": [
+        {
+          "block": "minecraft:mossy_stone_bricks",
+          "weight": 10
+        },
+        {
+          "block": "minecraft:stone_bricks",
+          "weight": 7
+        },
+        {
+          "block": "minecraft:cracked_stone_bricks",
+          "weight": 3
+        }
+      ]
+    },
+    "pillar": {
+      "default": "minecraft:stone_bricks",
+      "blocks": []
+    },
+    "trim": {
+      "default": "minecraft:chiseled_stone_bricks",
+      "blocks": []
+    },
+    "roof": {
+      "default": "minecraft:dark_oak_planks",
+      "blocks": []
+    },
+    "post": {
+      "default": "minecraft:dark_oak_fence",
+      "blocks": []
+    },
+    "altar": {
+      "default": "minecraft:polished_andesite",
+      "blocks": []
+    },
+    "altar_top": {
+      "default": "minecraft:smooth_stone_slab",
+      "blocks": []
+    },
+    "light": {
+      "default": "minecraft:jack_o_lantern",
+      "blocks": []
+    },
+    "light_hung": {
+      "default": "minecraft:lantern",
+      "blocks": []
+    },
+    "ground": {
+      "default": "minecraft:dirt",
+      "blocks": []
+    }
+  }
+}

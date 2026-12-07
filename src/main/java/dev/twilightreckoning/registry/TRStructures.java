@@ -32,6 +32,11 @@ public final class TRStructures {
     public static final DeferredHolder<StructureProcessorType<?>, StructureProcessorType<PaletteProcessor>> PALETTE =
         PROCESSORS.register("palette", () -> () -> PaletteProcessor.CODEC);
 
+    public static final DeferredHolder<StructureType<?>, StructureType<dev.twilightreckoning.world.HedgeMazeStructure>> HEDGE_MAZE =
+        TYPES.register("hedge_maze", () -> () -> dev.twilightreckoning.world.HedgeMazeStructure.CODEC);
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> HEDGE_MAZE_PIECE =
+        PIECES.register("hedge_maze_piece", () -> (StructurePieceType.ContextlessType) dev.twilightreckoning.world.HedgeMazePiece::new);
+
     public static void register(IEventBus modBus) {
         TYPES.register(modBus);
         PIECES.register(modBus);
