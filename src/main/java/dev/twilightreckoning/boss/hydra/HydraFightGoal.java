@@ -529,6 +529,9 @@ public final class HydraFightGoal extends Goal {
             return;
         }
         DamageSource src = event.getSource();
+        if (src.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return; // kill commands and the void always go through the health floors
+        }
         if (fireHit(src)) {
             burnStump(level, src.getEntity());
         }

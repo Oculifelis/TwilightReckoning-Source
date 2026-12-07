@@ -9,6 +9,7 @@ public final class NewBossSelfTests {
     /** Registers the check named by the property; false when it names none of the new bosses. */
     public static boolean register(String name) {
         Object test = switch (name) {
+            case "kill" -> KillSelfTest.class;
             case "keeper" -> dev.twilightreckoning.boss.keeper.KeeperSelfTest.class;
             case "thorn" -> dev.twilightreckoning.boss.thorn.ThornSelfTest.class;
             case "bog_brute" -> dev.twilightreckoning.boss.bogbrute.BogBruteSelfTest.class;
