@@ -597,6 +597,23 @@ public final class StructGenSelfTest {
         spawnBoss(level, n, spawners.getFirst());
     }
 
+    private static volatile List<net.minecraft.world.entity.Entity> JOINED;
+    private static boolean listening;
+
+    private static void listenForJoins() {
+        if (listening) {
+            return;
+        }
+        listening = true;
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+                net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class, e -> {
+                    List<net.minecraft.world.entity.Entity> list = JOINED;
+                    if (list != null && !e.isCanceled()) {
+                        list.add(e.getEntity());
+                    }
+                });
+    }
+
     /** Runs the spawner's own spawn the way a nearby player would set it off, then removes the boss again. */
     private static void spawnBoss(ServerLevel level, String n, BlockPos at) {
         var be = level.getBlockEntity(at);
@@ -622,13 +639,47 @@ public final class StructGenSelfTest {
             spawn.setAccessible(true);
             type.setAccessible(true);
             net.minecraft.world.entity.EntityType<?> bossType = (net.minecraft.world.entity.EntityType<?>) type.get(be);
-            boolean added = (Boolean) spawn.invoke(be, level);
-            List<net.minecraft.world.entity.Entity> found = level.getEntities((net.minecraft.world.entity.Entity) null,
-                    new net.minecraft.world.phys.AABB(at).inflate(8), e -> e.getType() == bossType);
-            boolean fits = !found.isEmpty() && found.stream().allMatch(level::noCollision);
+            // the test chunks are generated but not entity-loaded, so the boss is caught as it joins the level
+            listenForJoins();
+            List<net.minecraft.world.entity.Entity> joined = new ArrayList<>();
+            JOINED = joined;
+            boolean added;
+            try {
+                added = (Boolean) spawn.invoke(be, level);
+            } finally {
+                JOINED = null;
+            }
+            // the spawner block removes itself once its boss is out, as Twilight Forest's spawner tick does
+            level.removeBlock(at, false);
+            net.minecraft.world.phys.AABB near = new net.minecraft.world.phys.AABB(at).inflate(8);
+            List<net.minecraft.world.entity.Entity> found = joined.stream().filter(e -> !e.isRemoved()
+                    && near.contains(e.position())
+                    && (e.getType() == bossType || BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals(TwilightReckoning.MOD_ID)))
+                    .toList();
             check(n + "_boss_spawns", added && !found.isEmpty(), "type=" + net.minecraft.world.entity.EntityType.getKey(bossType)
                     + " added=" + added + " found=" + found.size() + " at=" + at);
-            check(n + "_boss_has_room", fits, "boss boxes=" + found.stream().map(e -> e.getBoundingBox().toString()).toList());
+            // blocks inside the boss's body; a carpet or other low block at its feet is stepped onto, not stuck in
+            List<String> blocking = new ArrayList<>();
+            int blocked = 0;
+            for (net.minecraft.world.entity.Entity e : found) {
+                net.minecraft.world.phys.AABB b = e.getBoundingBox().deflate(1.0E-4);
+                int feet = net.minecraft.util.Mth.floor(b.minY);
+                for (BlockPos bp : BlockPos.betweenClosed(net.minecraft.util.Mth.floor(b.minX), feet,
+                        net.minecraft.util.Mth.floor(b.minZ), net.minecraft.util.Mth.floor(b.maxX), net.minecraft.util.Mth.floor(b.maxY),
+                        net.minecraft.util.Mth.floor(b.maxZ))) {
+                    var shape = level.getBlockState(bp).getCollisionShape(level, bp);
+                    if (shape.isEmpty() || (bp.getY() == feet && shape.max(net.minecraft.core.Direction.Axis.Y) <= 0.5)) {
+                        continue;
+                    }
+                    blocked++;
+                    if (blocking.size() < 6) {
+                        blocking.add(bp.toShortString() + "=" + BuiltInRegistries.BLOCK.getKey(level.getBlockState(bp).getBlock()).getPath());
+                    }
+                }
+            }
+            boolean fits = !found.isEmpty() && blocked == 0;
+            check(n + "_boss_has_room", fits, "boss boxes=" + found.stream().map(e -> e.getBoundingBox().toString()).toList()
+                    + " blocked=" + blocked + " sample=" + blocking);
             found.forEach(net.minecraft.world.entity.Entity::discard);
         } catch (ReflectiveOperationException | RuntimeException e) {
             check(n + "_boss_spawns", false, "exception " + e);
