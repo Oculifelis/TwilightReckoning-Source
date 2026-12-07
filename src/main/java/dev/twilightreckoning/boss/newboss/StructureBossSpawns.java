@@ -97,6 +97,18 @@ public final class StructureBossSpawns {
         return BoundingBox.encapsulatingBoxes(start.getPieces().stream().map(p -> p.getBoundingBox()).toList()).orElse(start.getBoundingBox());
     }
 
+    /**
+     * Where the boss is looked for: round the centre of a revamped structure, whose arena sits at its centre whatever
+     * the outer tiles add, else the whole box of the pieces.
+     */
+    public static BoundingBox arena(StructureStart start) {
+        if (!start.getPieces().isEmpty() && start.getPieces().getFirst() instanceof dev.twilightreckoning.world.BlueprintPiece bp) {
+            BlockPos c = bp.centre();
+            return new BoundingBox(c.getX(), c.getY() - 4, c.getZ(), c.getX(), c.getY() + 12, c.getZ());
+        }
+        return box(start);
+    }
+
     @SubscribeEvent
     public static void onTick(ServerTickEvent.Post event) {
         if (event.getServer().getTickCount() % 20 != 5) {
@@ -126,7 +138,7 @@ public final class StructureBossSpawns {
             if (done.has(key)) {
                 continue;
             }
-            NewBossEntity boss = spawn(level, entry, box(start));
+            NewBossEntity boss = spawn(level, entry, arena(start));
             if (boss != null) {
                 done.add(key);
                 return boss;

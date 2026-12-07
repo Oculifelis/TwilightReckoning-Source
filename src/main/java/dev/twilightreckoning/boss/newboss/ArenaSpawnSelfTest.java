@@ -36,9 +36,9 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * Headless check that a new boss comes to the arena structure this mod adds for it. Registered as an object, one per
  * boss, from {@link NewBossSelfTests}. Logs "&lt;TAG&gt;" lines.
  * <ol>
- * <li>Data: the structure, its structure set, its template and its biome tag load, and the structure is in the boss's
+ * <li>Data: the structure, its structure set, its template tiles and its biome tag load, and the structure is in the boss's
  * structure tag.</li>
- * <li>Placing: the structure is built through its own template pool next to the overworld spawn (biome check off,
+ * <li>Placing: the structure is built from its tiles next to the overworld spawn (biome check off,
  * as the place command does), placed chunk by chunk and recorded in those chunks as worldgen does. Then the trigger
  * is called from outside and inside the structure: the boss must appear only inside, once, on open ground at the
  * arena's middle, with open floor round it for the fight.</li>
@@ -172,19 +172,33 @@ public final class ArenaSpawnSelfTest {
         var biome = level.registryAccess().lookupOrThrow(Registries.BIOME).get(ResourceKey.create(Registries.BIOME, biomeId));
         boolean biomeOk = biome.isPresent() && h.value().biomes().contains(biome.get()) && h.value().biomes().size() == 1;
         check("biome_tag", biomeOk, "biome=" + biomeId + " count=" + h.value().biomes().size());
-        StructureTemplate t = level.getStructureManager().get(structureId).orElse(null);
-        check("template_loaded", t != null && t.getSize().getX() == 29 && t.getSize().getZ() == 29,
-                "size=" + (t == null ? null : t.getSize()));
+        if (!(h.value() instanceof dev.twilightreckoning.world.BlueprintStructure bs)) {
+            check("template_loaded", false, "type=" + h.value().type());
+            return;
+        }
+        List<String> missing = new java.util.ArrayList<>();
+        int tiles = 0;
+        for (String variant : bs.variantKeys()) {
+            for (var tile : dev.twilightreckoning.world.BlueprintLayouts.VARIANTS.getOrDefault(variant, List.of())) {
+                tiles++;
+                StructureTemplate t = level.getStructureManager().get(Identifier.fromNamespaceAndPath(structureId.getNamespace(), tile.name()))
+                        .orElse(null);
+                if (t == null || t.getSize().getX() == 0) {
+                    missing.add(tile.name());
+                }
+            }
+        }
+        check("template_loaded", tiles > 0 && missing.isEmpty(), "variants=" + bs.variantKeys() + " tiles=" + tiles + " missing=" + missing);
     }
 
-    // ---- 2: placed by its pool beside the overworld spawn ------------------------------------------------------------
+    // ---- 2: placed beside the overworld spawn ------------------------------------------------------------
 
     private void placeNearSpawn(ServerLevel level) {
         Holder<Structure> h = holder(level);
         BlockPos at = level.getRespawnData().pos().offset(80, 0, 80);
         ChunkPos home = ChunkPos.containing(at);
-        for (int dx = -3; dx <= 4; dx++) {
-            for (int dz = -3; dz <= 4; dz++) {
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
                 force(level, new ChunkPos(home.x() + dx, home.z() + dz));
             }
         }
@@ -225,7 +239,9 @@ public final class ArenaSpawnSelfTest {
         int y = box.minY() + 4;
         NewBossEntity outside = StructureBossSpawns.checkAt(level, new BlockPos(box.maxX() + 14, y, box.maxZ() + 14));
         check(pre + "no_spawn_outside", outside == null && bosses(level, box).isEmpty(), "bosses=" + bosses(level, box).size());
-        NewBossEntity b = StructureBossSpawns.checkAt(level, new BlockPos(box.minX() + 3, y, (box.minZ() + box.maxZ()) / 2));
+        BoundingBox room = StructureBossSpawns.arena(s);
+        BlockPos inside = new BlockPos((room.minX() + room.maxX()) / 2, room.minY() + 4, (room.minZ() + room.maxZ()) / 2);
+        NewBossEntity b = StructureBossSpawns.checkAt(level, inside);
         boolean right = b != null && b.getType() == entry.type().get();
         check(pre + "spawn_on_entry", right && bosses(level, box).size() == 1, "boss=" + b + " bosses=" + bosses(level, box).size());
         if (!right) {
@@ -233,9 +249,10 @@ public final class ArenaSpawnSelfTest {
         }
         spawned.add(b);
         Vec3 home = b.home();
-        Vec3 mid = new Vec3((box.minX() + box.maxX() + 1) / 2.0, home.y, (box.minZ() + box.maxZ() + 1) / 2.0);
-        check(pre + "home_at_middle", home.distanceTo(mid) <= 2.0 && Math.abs(home.y - (box.minY() + 3)) < 0.01,
-                "home=" + home + " mid=" + mid + " floorY=" + (box.minY() + 3));
+        BoundingBox arena = StructureBossSpawns.arena(s);
+        Vec3 mid = new Vec3((arena.minX() + arena.maxX() + 1) / 2.0, home.y, (arena.minZ() + arena.maxZ() + 1) / 2.0);
+        check(pre + "home_at_middle", home.distanceTo(mid) <= 2.0 && home.y >= arena.minY() && home.y <= arena.maxY(),
+                "home=" + home + " mid=" + mid + " floor between " + arena.minY() + " and " + arena.maxY());
         int open = 0;
         int all = 0;
         java.util.Map<String, Integer> blocked = new java.util.TreeMap<>();
@@ -265,7 +282,7 @@ public final class ArenaSpawnSelfTest {
         check(pre + "arena_open", open >= all * openShare, "open=" + open + "/" + all + " blocked by " + blocked);
         String key = StructureBossSpawns.key(entry, s);
         check(pre + "saved_with_world", StructureBossSpawns.done(level).has(key), "key=" + key);
-        NewBossEntity again = StructureBossSpawns.checkAt(level, new BlockPos(box.minX() + 3, y, (box.minZ() + box.maxZ()) / 2));
+        NewBossEntity again = StructureBossSpawns.checkAt(level, inside);
         check(pre + "only_once", again == null && bosses(level, box).size() == 1, "again=" + again);
     }
 
