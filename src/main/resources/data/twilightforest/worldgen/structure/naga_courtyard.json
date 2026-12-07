@@ -6,6 +6,7 @@
       "weight": 1
     }
   ],
+  "advancements_required": [],
   "biomes": "#twilightforest:valid_naga_courtyard_biomes",
   "decoration_clearance": {
     "adjust_structure_elevation": true,
