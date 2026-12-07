@@ -30,7 +30,7 @@ Every boss has a handmade boss bar.
 
 ## Boss bags
 
-Every boss drops a bag with Twilight Forest materials and vanilla supplies, and sometimes a rare piece of gear. Bags use Fundamentum when it is installed.
+With Fundamentum installed, every boss drops a bag with Twilight Forest materials and vanilla supplies, and sometimes a rare piece of gear.
 
 When these mods are installed, the bags also hold rewards from them.
 
