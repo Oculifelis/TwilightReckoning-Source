@@ -255,6 +255,24 @@ def strip(w, T, ground_band=2, clear_above=6, bury=False):
     return np.where(keep, U, VOID).astype(np.uint16), fp
 
 
+def drop_scraps(V, names, ay):
+    """VOID bits of scenery (trees, snow, ground; no role blocks) that the footprint edge cut off from everything
+    standing on the ground, so no stray block is left hanging in the air"""
+    fluid = [i for i, n in enumerate(names) if n in ("water", "lava") or n.endswith((":water", ":lava"))]
+    solid = (V != VOID) & (V != 0) & ~np.isin(V, fluid)
+    lab, _ = ndimage.label(solid)
+    grounded = set(np.unique(lab[:, :ay + 1, :])) - {0}
+    scenery = [i for i, n in enumerate(names) if "@" not in n]
+    dropped = 0
+    for lb in set(np.unique(lab[solid])) - grounded:
+        part = lab == lb
+        if np.isin(V[part], scenery).all():
+            V[part] = VOID
+            dropped += int(part.sum())
+    if dropped:
+        print(f"   dropped {dropped} loose scenery blocks")
+
+
 def write_template(path, ctx, V, g, origin, extras):
     nz = np.argwhere(V != VOID)
     if not len(nz):
@@ -304,6 +322,7 @@ def export_variant(name, var, spec, layouts, used_ids):
             V[x, y, z] = 0
     cx, cz = spec["centre"]
     ay = int(np.median(w._H[fp]))
+    drop_scraps(V, w.mats, ay)
     out_dir = os.path.join(OUT, name, var)
     if os.path.isdir(out_dir):
         for f in os.listdir(out_dir):

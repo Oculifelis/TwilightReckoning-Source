@@ -85,6 +85,22 @@ def family_c(modname, ground_fns=()):
     return m, {k: v[0] for k, v in m.ROLES.items()}
 
 
+def drop_loose(w, pred):
+    """clear blocks named by pred that are left with no face contact, through other blocks, to the ground
+    (canopies whose trunk was carved away, stray leaves at a blob's rim)"""
+    from scipy import ndimage
+    fluid = [i for i, n in enumerate(w.mats) if n in ("water", "lava", "@water", "@lava")]
+    solid = (w.W != 0) & ~np.isin(w.W, fluid)
+    lab, _ = ndimage.label(solid)
+    grounded = set(np.unique(lab[:, :2, :])) - {0}
+    loose = solid & ~np.isin(lab, list(grounded))
+    ids = [i for i, n in enumerate(w.mats) if pred(n)]
+    for lb in np.unique(lab[loose]):
+        part = lab == lb
+        if np.isin(w.W[part], ids).all():
+            w.W[part] = 0
+
+
 # ------------------------------------------------------------------ extras: spawners, chests, shields
 def floor_at(V, g, x, z, y_top, y_min=0):
     """highest standing cell at or below y_top: solid below, two free cells above"""
@@ -189,6 +205,7 @@ def naga():
         for _ in range(4):
             x, z = int(w.rng.integers(C - half + 6, C + half - 6)), int(w.rng.integers(C - half + 6, C - ah - 4))
             w.tree_dark(x, z)
+        drop_loose(w, lambda n: n.startswith(("leaves_", "log_")))
         return w, extras(spawner=("twilightforest:naga_boss_spawner", C, C, G + 6))
 
     return {"a": {"build": build, "roles": roles, "centre": (C, C),
@@ -244,6 +261,8 @@ def hydra():
                 for y in range(fy + 1, fy + 14):
                     if w.get(x, y, z) not in (None, "air", "hazard", "hazard_bed"):
                         w.put(x, y, z, "air")
+        # the wider mouth cuts the trunk out from under a tree on the hill: drop the canopy left in the air
+        drop_loose(w, lambda n: n.startswith(("leaves_", "log_")) or "leaves" in n)
         to_roles_later = m.ROLES
         ex.to_roles(w, to_roles_later)
         return w, extras(spawner=("twilightforest:hydra_boss_spawner", C, C, G + 12))

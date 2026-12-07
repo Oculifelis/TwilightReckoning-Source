@@ -119,6 +119,8 @@ def side_room(w, cx, cz, h, y0, height, kind="pyramid", hang=True):
     if hang:
         beard(w, cx, cz, h, y0 - 1)
     w.put(cx, y0 + 2, cz, P("light"))
+    for y in range(y0 + 3, y0 + height):   # the lantern hangs on a chain from the ceiling
+        w.put(cx, y, cz, "chain_link")
     return roof(w, cx, cz, h, y0 + height + 1, kind)
 
 
@@ -211,6 +213,8 @@ def boss_hall(w, H, yf, height, M, kind="pyramid", alcoves="daises", corbel=True
         for k in range(1, H - M + 1):   # corbel out from the shaft to the hall
             r = M + k
             w.stairs_layer(yf - (H - M) + k - 1, sqm(w, C, C, r) & ~sqm(w, C, C, r - 1), C, C, P.base("trim"), half="top", outward=True)
+            if k > 1:   # solid backing behind each step so every ring rests on the one below
+                w.layer(yf - (H - M) + k - 1, sqm(w, C, C, r - 1) & ~sqm(w, C, C, M), P("wall"))
     square_tower(w, C, C, H, yf, yf + height, bands=height + 1)
     w.layer(yf, sqm(w, C, C, H - 1), P("boss_floor"))
     # big arched windows on each face

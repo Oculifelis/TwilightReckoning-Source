@@ -163,6 +163,9 @@ def bridge(w, a0, a1, b, y, axis="x", wd=2):
             for side in (-wd, wd):
                 p = (e + (s if e == lo else -s), y - s, b + side) if axis == "x" else (b + side, y - s, e + (s if e == lo else -s))
                 w.put(p[0], p[1], p[2], "fence")
+                if s > 1:   # stepped, so each post of the brace sits against the one above it
+                    q = (p[0] - (1 if e == lo else -1), p[1], p[2]) if axis == "x" else (p[0], p[1], p[2] - (1 if e == lo else -1))
+                    w.put(q[0], q[1], q[2], "fence")
     # doorways where the bridge meets the walls
     for yy in range(y + 1, y + 5):
         if axis == "x":
@@ -261,8 +264,13 @@ def build_A():
             sq_tower(w, tx, tz, 3, top + 1, top + 9, footing=False)
             roof_fourpost(w, tx, tz, 3, top + 9)
     for y in range(cf + 3, top - 1, 6):
-        w.put(C - HALF + 3, y, C, "light")
-        w.put(C + HALF - 3, y, C, "light")
+        for x in (C - HALF + 3, C + HALF - 3):
+            w.put(x, y, C, "light")
+            if w.get(x, y - 1, C) in (None, "air"):   # nothing to stand on: hang it on a chain
+                yy = y + 1
+                while w.get(x, yy, C) in (None, "air") and yy < y + 12:
+                    w.put(x, yy, C, "chain_link")
+                    yy += 1
     arena = {"eye": (C + 17, cf + 22, C + 18), "target": (C - 5, cf, C - 6), "fov": 76, "amb": 0.6,
              "sun": (0.2, 0.95, 0.25), "cut": [(C - HALF - 2, C + HALF + 3, top - 1, 160, C - HALF - 2, C + HALF + 3)]}
     return w, cams(G, top + 20, arena)

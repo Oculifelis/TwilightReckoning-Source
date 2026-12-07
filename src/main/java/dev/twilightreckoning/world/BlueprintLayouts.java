@@ -65,7 +65,7 @@ public final class BlueprintLayouts {
             new Tile("hydra/b/t_0_0_0", -52, -10, -45, true),
             new Tile("hydra/b/t_0_0_1", -52, -10, -17, true),
             new Tile("hydra/b/t_0_0_2", -50, -10, 15, true),
-            new Tile("hydra/b/t_0_1_1", -28, 38, -15, false),
+            new Tile("hydra/b/t_0_1_1", -27, 38, -15, false),
             new Tile("hydra/b/t_0_1_2", -25, 38, 15, false),
             new Tile("hydra/b/t_1_0_0", -20, -10, -49, true),
             new Tile("hydra/b/t_1_0_1", -20, -10, -17, true),

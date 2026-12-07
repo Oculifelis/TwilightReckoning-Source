@@ -124,6 +124,8 @@ def tunnel(w, p0, p1, floor, half, height, fringe=True):
             hh = height * math.sqrt(max(0, 1 - (s / (half + 0.5)) ** 2))
             x, z = x1 + px * s, z1 + pz * s
             L2 = 1 + int(3 * hsh(int(x), 5, int(z)))
+            if w.get(int(round(x)), floor + int(hh) + 2, int(round(z))) in (None, "air"):
+                continue   # no rock over the mouth here to hang from
             sc.icicle(w, int(round(x)), int(round(z)), floor + int(hh) + 1, L2, thick=False)
 
 
