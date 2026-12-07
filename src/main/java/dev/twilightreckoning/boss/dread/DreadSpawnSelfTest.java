@@ -24,7 +24,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /**
  * Headless check that the Dread comes out of Twilight Forest's Final Castle boss spawner. Only registered with
  * TR_SELFTEST=dread_spawn. Logs "DREADSPAWN" lines. The whole Final Castle is not built here: the test places
- * Twilight Forest's own boss gazebo template (with its "Final Castle WIP." stand-in) on a stone floor, checks the
+ * the boss terrace template at Twilight Forest's gazebo key (with the castle's stand-in entity) on a stone floor, checks the
  * stand-in turns into Twilight Forest's Final Castle boss spawner, and lets Twilight Forest tick it. A headless server has
  * no real player in the level's player list, so the trigger is called with a stand-in position, the same call the
  * tick hook makes for each player.
@@ -104,13 +104,14 @@ public final class DreadSpawnSelfTest {
                     }
                 }
             }
-            // Twilight Forest's own boss gazebo template, with its "Final Castle WIP." stand-in entities.
+            // The boss terrace template at Twilight Forest's gazebo key, with the stand-in entity the castle places.
             gazebo = new BlockPos(at.getX() - 4, fy, at.getZ() - 4);
             StructureTemplate template = level.getStructureManager().getOrCreate(Identifier.fromNamespaceAndPath("twilightforest", "final_castle/temp/gazebo"));
             boolean placed = template.placeInWorld(level, gazebo, gazebo, new StructurePlaceSettings(), level.getRandom(), 2);
             List<Interaction> marks = standIns(level);
             int signs = level.getEntitiesOfClass(Display.TextDisplay.class, new AABB(gazebo).inflate(24)).size();
-            check("tf_stand_in_placed", placed && marks.size() == 1 && signs >= 1,
+            check("terrace_replaces_gazebo", template.getSize().getX() == 31 && template.getSize().getZ() == 31, "size=" + template.getSize());
+            check("tf_stand_in_placed", placed && marks.size() == 1,
                     "placed=" + placed + " size=" + template.getSize() + " standIns=" + marks.size() + " signs=" + signs);
             if (marks.size() == 1) {
                 spawner = marks.get(0).blockPosition();
