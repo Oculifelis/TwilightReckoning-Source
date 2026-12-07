@@ -31,7 +31,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * Headless check that the Lich Tower, Hedge Maze and Final Castle generate in normal Twilight Forest chunks. Only
+ * Headless check that the revamped boss structures, the Hedge Maze and the Final Castle generate in normal Twilight Forest
+ * chunks, that the structure palettes load and mix as their files say, and that each boss spawner sets off its boss. Only
  * registered with TR_SELFTEST=structgen. Logs "STRUCTGEN" lines. Each structure is found the way /locate finds it, every
  * chunk its start covers is brought to full status a few per tick, then the real blocks inside it are counted.
  */
@@ -40,11 +41,36 @@ public final class StructGenSelfTest {
             Identifier.fromNamespaceAndPath("twilightforest", "twilight_forest"));
     private static final int CHUNKS_PER_TICK = 6;
 
-    private record Target(String name, Predicate<String> built, int minBuilt) {}
+    /** A structure to find; {@code palette} non-null means a revamped one, whose role blocks are counted as built. */
+    private record Target(String ns, String name, Predicate<String> built, int minBuilt, String palette, String spawner) {
+        Target(String name, Predicate<String> built, int minBuilt) {
+            this("twilightforest", name, built, minBuilt, null, null);
+        }
+
+        static Target revamp(String ns, String name, String palette, int minBuilt, String spawner) {
+            return new Target(ns, name, null, minBuilt, palette, spawner);
+        }
+
+        Predicate<String> test() {
+            if (built != null) {
+                return built;
+            }
+            java.util.Set<String> ids = PaletteManager.blocks(palette);
+            return ids::contains;
+        }
+    }
 
     private static final List<Target> TARGETS = List.of(
-            new Target("lich_tower", id -> id.contains("brick") || id.contains("deepslate_tile") || id.contains("soul_lantern"), 1500),
-            new Target("hedge_maze", id -> id.equals("twilightforest:hedge"), 1000),
+            Target.revamp("twilightforest", "naga_courtyard", "naga", 1500, "twilightforest:naga_boss_spawner"),
+            Target.revamp("twilightforest", "lich_tower", "lich", 1500, "twilightforest:lich_boss_spawner"),
+            Target.revamp("twilightforest", "hydra_lair", "hydra", 1500, "twilightforest:hydra_boss_spawner"),
+            Target.revamp("twilightforest", "knight_stronghold", "stronghold", 3000, "twilightforest:knight_phantom_boss_spawner"),
+            Target.revamp("twilightforest", "dark_tower", "darktower", 3000, "twilightforest:ur_ghast_boss_spawner"),
+            Target.revamp("twilightforest", "yeti_cave", "yeti", 1000, "twilightforest:alpha_yeti_boss_spawner"),
+            Target.revamp("twilightforest", "aurora_palace", "aurora", 1500, "twilightforest:snow_queen_boss_spawner"),
+            Target.revamp(TwilightReckoning.MOD_ID, "thorn_arena", "thorn", 3000, null),
+            Target.revamp(TwilightReckoning.MOD_ID, "sunken_bog_ruin", "bog", 1500, null),
+            new Target("hedge_maze", id -> id.equals("twilightforest:hedge"), 4000),
             new Target("final_castle", id -> id.startsWith("twilightforest:castle"), 5000));
 
     private static int tick;
@@ -53,6 +79,7 @@ public final class StructGenSelfTest {
     private static Structure structure;
     private static StructureStart start;
     private static final Deque<ChunkPos> queue = new ArrayDeque<>();
+    private static boolean paletteChecked;
     private static int passes;
     private static int fails;
 
@@ -98,6 +125,11 @@ public final class StructGenSelfTest {
     }
 
     private static void step(ServerLevel level, MinecraftServer server) {
+        if (!paletteChecked) {
+            paletteChecked = true;
+            checkPalettes(level);
+            return;
+        }
         if (index >= TARGETS.size()) {
             finish(server);
             return;
@@ -129,7 +161,7 @@ public final class StructGenSelfTest {
 
     private static void begin(ServerLevel level, Target target) {
         Holder<Structure> holder = level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
-                .get(ResourceKey.create(Registries.STRUCTURE, Identifier.fromNamespaceAndPath("twilightforest", target.name())))
+                .get(ResourceKey.create(Registries.STRUCTURE, Identifier.fromNamespaceAndPath(target.ns(), target.name())))
                 .orElse(null);
         if (holder == null) {
             check(target.name() + "_registered", false, "missing");
@@ -174,6 +206,7 @@ public final class StructGenSelfTest {
     }
 
     private static void inspect(ServerLevel level, Target target) {
+        Predicate<String> builtTest = target.test();
         BoundingBox box = start.getBoundingBox();
         Map<String, Integer> counts = new HashMap<>();
         int built = 0;
@@ -183,7 +216,7 @@ public final class StructGenSelfTest {
                 for (int y = box.minY(); y <= box.maxY(); y++) {
                     p.set(x, y, z);
                     String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString();
-                    if (target.built().test(id)) {
+                    if (builtTest.test(id)) {
                         built++;
                         counts.merge(id, 1, Integer::sum);
                     }
@@ -194,13 +227,13 @@ public final class StructGenSelfTest {
         top.sort(Map.Entry.<String, Integer>comparingByValue(Comparator.reverseOrder()));
         check(target.name() + "_blocks_built", built >= target.minBuilt(),
                 "built=" + built + " (need " + target.minBuilt() + ") top=" + top.subList(0, Math.min(6, top.size())));
+        if (target.palette() != null) {
+            checkRevamp(level, target, counts);
+        }
+        if (target.name().equals("hedge_maze")) {
+            checkHedge(level);
+        }
         if (target.name().equals("lich_tower")) {
-            boolean ours = structure.type() == TRStructures.LICH_TOWER.get();
-            long tiles = start.getPieces().stream().filter(pc -> pc instanceof LichTowerPiece).count();
-            List<String> gates = start.getPieces().stream().filter(pc -> pc instanceof LichTowerPiece)
-                    .map(pc -> ((LichTowerPiece) pc).name()).filter(n -> n.contains("/gate/")).toList();
-            check("lich_tower_is_rebuilt", ours && tiles == start.getPieces().size() && gates.size() == 1,
-                    "type_ours=" + ours + " tiles=" + tiles + "/" + start.getPieces().size() + " gate=" + gates);
             // The tower stands well above the ground it sits on.
             int top0 = 0;
             for (StructurePiece pc : start.getPieces()) {
@@ -211,7 +244,7 @@ public final class StructGenSelfTest {
                 for (int x = box.minX(); x <= box.maxX() && crown == null; x++) {
                     for (int z = box.minZ(); z <= box.maxZ() && crown == null; z++) {
                         p.set(x, y, z);
-                        if (target.built().test(BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString())) {
+                        if (builtTest.test(BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString())) {
                             crown = p.immutable();
                         }
                     }
@@ -219,6 +252,295 @@ public final class StructGenSelfTest {
             }
             check("lich_tower_stands_tall", crown != null && crown.getY() - box.minY() > 40,
                     "highest tower block=" + crown + " box minY=" + box.minY());
+        }
+    }
+
+    // ---- palettes ---------------------------------------------------------------------------------------------------
+
+    private static void checkPalettes(ServerLevel level) {
+        java.util.Set<String> need = new java.util.TreeSet<>();
+        BlueprintLayouts.VARIANTS.keySet().forEach(k -> need.add(BlueprintPiece.palette(k)));
+        check("palettes_loaded", PaletteManager.names().containsAll(need), "need=" + need + " loaded=" + PaletteManager.names());
+        // stronghold walls mix underbrick 7 : mossy 2 : cracked 1
+        net.minecraft.world.level.block.Block under = BuiltInRegistries.BLOCK.getValue(Identifier.parse("twilightforest:underbrick"));
+        Map<String, Integer> mix = new java.util.TreeMap<>();
+        for (int i = 0; i < 4000; i++) {
+            BlockPos at = new BlockPos(i * 7 % 101, i / 37, i * 13 % 89);
+            mix.merge(BuiltInRegistries.BLOCK.getKey(PaletteManager.swap("stronghold", under.defaultBlockState(), at).getBlock()).toString(), 1, Integer::sum);
+        }
+        int plain = mix.getOrDefault("twilightforest:underbrick", 0);
+        check("palette_weighted_mix", plain > 2400 && plain < 3200 && mix.getOrDefault("twilightforest:mossy_underbrick", 0) > 400
+                && mix.getOrDefault("twilightforest:cracked_underbrick", 0) > 150, "mix=" + mix);
+        BlockPos fixed = new BlockPos(12, 64, -40);
+        check("palette_same_at_same_spot", PaletteManager.swap("stronghold", under.defaultBlockState(), fixed)
+                == PaletteManager.swap("stronghold", under.defaultBlockState(), fixed), "at=" + fixed);
+        // stairs keep their facing and half when the role swaps them
+        String shapeResult = "no swapped stairs in any palette";
+        boolean shapeOk = false;
+        outer:
+        for (String name : PaletteManager.names()) {
+            for (var e : PaletteManager.table(name).entrySet()) {
+                var from = e.getKey().defaultBlockState();
+                if (!(e.getKey() instanceof net.minecraft.world.level.block.StairBlock)) {
+                    continue;
+                }
+                from = from.setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.EAST)
+                        .setValue(net.minecraft.world.level.block.StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP);
+                for (int i = 0; i < 200; i++) {
+                    var to = PaletteManager.swap(name, from, new BlockPos(i, 70, i * 3));
+                    if (to.getBlock() != from.getBlock()) {
+                        shapeOk = to.getBlock() instanceof net.minecraft.world.level.block.StairBlock
+                                && to.getValue(net.minecraft.world.level.block.StairBlock.FACING) == net.minecraft.core.Direction.EAST
+                                && to.getValue(net.minecraft.world.level.block.StairBlock.HALF) == net.minecraft.world.level.block.state.properties.Half.TOP;
+                        shapeResult = name + ": " + from + " -> " + to;
+                        break outer;
+                    }
+                }
+            }
+        }
+        check("palette_stairs_keep_state", shapeOk, shapeResult);
+        // a block that needs a missing mod is left out, and the default stays
+        com.google.gson.JsonObject role = com.google.gson.JsonParser.parseString(
+                "{\"default\":\"minecraft:stone\",\"blocks\":[{\"block\":\"minecraft:granite\",\"requires_mod\":\"no_such_mod_here\"}]}")
+                .getAsJsonObject();
+        boolean skipped = PaletteManager.build("t", Map.of("r", role)).isEmpty();
+        role.getAsJsonArray("blocks").get(0).getAsJsonObject().addProperty("requires_mod", "minecraft");
+        boolean kept = PaletteManager.build("t", Map.of("r", role)).containsKey(net.minecraft.world.level.block.Blocks.STONE);
+        check("palette_requires_mod", skipped && kept, "skipped_missing=" + skipped + " kept_present=" + kept);
+        checkHedgePlans();
+    }
+
+    // ---- hedge maze -------------------------------------------------------------------------------------------------
+
+    /** Every maze plan over many seeds and sizes reaches every open cell, every gate and the altar from the south gate. */
+    private static void checkHedgePlans() {
+        int plans = 0;
+        int bad = 0;
+        int noLoot = 0;
+        String firstBad = null;
+        for (int cells : new int[] {7, 13, 19, 25}) {
+            for (long seed = 0; seed < (cells == 19 ? 2000 : 300); seed++) {
+                HedgeMazeLayout l = HedgeMazeLayout.of(HedgeMazeLayout.seed(seed * 7919L, (int) seed * 512, (int) -seed * 256), cells);
+                plans++;
+                String why = l.passability();
+                if (why != null) {
+                    bad++;
+                    if (firstBad == null) {
+                        firstBad = "cells=" + cells + " seed=" + seed + " " + why;
+                    }
+                }
+                if (l.count(HedgeMazeLayout.CHEST) == 0) {
+                    noLoot++;
+                }
+            }
+        }
+        check("hedge_plans_passable", bad == 0, "plans=" + plans + " bad=" + bad + " first=" + firstBad);
+        check("hedge_plans_have_chests", noLoot == 0, "plans=" + plans + " without_chest=" + noLoot);
+        HedgeMazeLayout a = HedgeMazeLayout.of(HedgeMazeLayout.seed(1L, 0, 0), 19);
+        HedgeMazeLayout b = HedgeMazeLayout.of(HedgeMazeLayout.seed(1L, 0, 0), 19);
+        HedgeMazeLayout c = HedgeMazeLayout.of(HedgeMazeLayout.seed(1L, 4096, 0), 19);
+        boolean same = true;
+        boolean differs = false;
+        for (int i = 0; i < a.size; i++) {
+            for (int k = 0; k < a.size; k++) {
+                same &= a.at(i, k) == b.at(i, k);
+                differs |= a.at(i, k) != c.at(i, k);
+            }
+        }
+        check("hedge_plans_seeded", same && differs, "same_seed_same=" + same + " other_place_differs=" + differs);
+    }
+
+    private static boolean solid(ServerLevel level, BlockPos pos) {
+        return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+    }
+
+    private static boolean standable(ServerLevel level, BlockPos feet) {
+        return solid(level, feet.below()) && !solid(level, feet) && !solid(level, feet.above());
+    }
+
+    /** Walks the built maze block by block from outside the south gate and checks every open cell of the plan is reached. */
+    private static void checkHedge(ServerLevel level) {
+        boolean ours = structure.type() == TRStructures.HEDGE_MAZE.get();
+        boolean piece = start.getPieces().size() == 1 && start.getPieces().getFirst() instanceof HedgeMazePiece;
+        check("hedge_maze_is_revamp", ours && piece, "type_ours=" + ours + " pieces=" + start.getPieces());
+        if (!piece) {
+            return;
+        }
+        HedgeMazePiece hp = (HedgeMazePiece) start.getPieces().getFirst();
+        HedgeMazeLayout l = hp.layout(level.getSeed());
+        BlockPos c = hp.centre();
+        int g = c.getY();
+        int ox = c.getX() - l.wh;
+        int oz = c.getZ() - l.wh;
+        // ground just outside the south gate, then search a little up and down for a standing spot
+        BlockPos startFeet = null;
+        for (int dy = 1; dy >= -2 && startFeet == null; dy--) {
+            BlockPos f = new BlockPos(c.getX(), g + dy, oz + l.size - 1);
+            if (standable(level, f)) {
+                startFeet = f;
+            }
+        }
+        if (startFeet == null) {
+            check("hedge_maze_walkable", false, "no standing spot at the south gate " + new BlockPos(c.getX(), g, oz + l.size - 1));
+            return;
+        }
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        boolean[] column = new boolean[l.size * l.size];
+        ArrayDeque<BlockPos> q = new ArrayDeque<>();
+        q.add(startFeet);
+        seen.add(startFeet.asLong());
+        while (!q.isEmpty()) {
+            BlockPos f = q.poll();
+            int i = f.getX() - ox;
+            int k = f.getZ() - oz;
+            if (i < 0 || k < 0 || i >= l.size || k >= l.size) {
+                continue;
+            }
+            column[i * l.size + k] = true;
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                for (int dy = 1; dy >= -3; dy--) {
+                    BlockPos n = f.relative(d).above(dy);
+                    if (dy == 1 && solid(level, f.above(2))) {
+                        continue;
+                    }
+                    if (standable(level, n)) {
+                        if (seen.add(n.asLong())) {
+                            q.add(n);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        int open = 0;
+        int missed = 0;
+        List<String> sample = new ArrayList<>();
+        for (int i = 0; i < l.size; i++) {
+            for (int k = 0; k < l.size; k++) {
+                byte code = l.at(i, k);
+                if (!HedgeMazeLayout.walkable(code)) {
+                    continue;
+                }
+                open++;
+                if (!column[i * l.size + k]) {
+                    missed++;
+                    if (sample.size() < 8) {
+                        sample.add("(" + (ox + i) + "," + (oz + k) + ") code=" + code);
+                    }
+                }
+            }
+        }
+        // a few open cells may hold a lantern post or dropped block; the plan check covers the layout itself
+        check("hedge_maze_walkable", missed <= open / 200, "open=" + open + " missed=" + missed + " sample=" + sample);
+        int chests = 0;
+        int spawners = 0;
+        int lanterns = 0;
+        BoundingBox box = start.getBoundingBox();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = box.minX(); x <= box.maxX(); x++) {
+            for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                for (int y = box.minY(); y <= box.maxY(); y++) {
+                    var st = level.getBlockState(p.set(x, y, z));
+                    if (st.is(net.minecraft.world.level.block.Blocks.CHEST)) {
+                        chests++;
+                    } else if (st.is(net.minecraft.world.level.block.Blocks.SPAWNER)) {
+                        spawners++;
+                    } else if (st.is(net.minecraft.world.level.block.Blocks.JACK_O_LANTERN)) {
+                        lanterns++;
+                    }
+                }
+            }
+        }
+        check("hedge_maze_loot_and_spawners", chests == l.count(HedgeMazeLayout.CHEST) && spawners == l.count(HedgeMazeLayout.SPAWNER)
+                && chests > 0, "chests=" + chests + "/" + l.count(HedgeMazeLayout.CHEST) + " spawners=" + spawners + "/"
+                + l.count(HedgeMazeLayout.SPAWNER) + " lanterns=" + lanterns);
+    }
+
+    // ---- revamped structures ----------------------------------------------------------------------------------------
+
+    private static void checkRevamp(ServerLevel level, Target target, Map<String, Integer> counts) {
+        String n = target.name();
+        boolean ours = structure.type() == TRStructures.BLUEPRINT.get();
+        long tiles = start.getPieces().stream().filter(pc -> pc instanceof BlueprintPiece).count();
+        String variant = start.getPieces().isEmpty() || !(start.getPieces().getFirst() instanceof BlueprintPiece bp) ? "?"
+                : bp.name().substring(0, bp.name().lastIndexOf('/'));
+        int expected = BlueprintLayouts.VARIANTS.getOrDefault(variant, List.of()).size();
+        check(n + "_is_revamp", ours && tiles == start.getPieces().size() && tiles == expected,
+                "type_ours=" + ours + " variant=" + variant + " tiles=" + tiles + "/" + start.getPieces().size() + " expected=" + expected);
+        BoundingBox box = start.getBoundingBox();
+        List<BlockPos> spawners = new ArrayList<>();
+        int chests = 0;
+        int shields = 0;
+        int pedestals = 0;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = box.minX(); x <= box.maxX(); x++) {
+            for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                for (int y = box.minY(); y <= box.maxY(); y++) {
+                    p.set(x, y, z);
+                    String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString();
+                    if (id.equals(target.spawner())) {
+                        spawners.add(p.immutable());
+                    } else if (id.equals("minecraft:chest")) {
+                        chests++;
+                    } else if (id.equals("twilightforest:stronghold_shield")) {
+                        shields++;
+                    } else if (id.equals("twilightforest:trophy_pedestal")) {
+                        pedestals++;
+                    }
+                }
+            }
+        }
+        log(n + " chests=" + chests + " shields=" + shields + " pedestals=" + pedestals);
+        if (n.equals("knight_stronghold")) {
+            check(n + "_pedestal_and_shields", pedestals == 1 && shields > 500, "pedestals=" + pedestals + " shields=" + shields);
+            check(n + "_wall_palette_mixed", counts.getOrDefault("twilightforest:mossy_underbrick", 0) > 50
+                    && counts.getOrDefault("twilightforest:cracked_underbrick", 0) > 20, "counts=" + counts);
+        }
+        if (target.spawner() == null) {
+            return;
+        }
+        check(n + "_one_boss_spawner", spawners.size() == 1, "spawners=" + spawners);
+        if (spawners.size() != 1) {
+            return;
+        }
+        spawnBoss(level, n, spawners.getFirst());
+    }
+
+    /** Runs the spawner's own spawn the way a nearby player would set it off, then removes the boss again. */
+    private static void spawnBoss(ServerLevel level, String n, BlockPos at) {
+        var be = level.getBlockEntity(at);
+        try {
+            java.lang.reflect.Method spawn = null;
+            java.lang.reflect.Field type = null;
+            for (Class<?> c = be == null ? null : be.getClass(); c != null; c = c.getSuperclass()) {
+                for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                    if (spawn == null && m.getName().equals("spawnMyBoss") && m.getParameterCount() == 1) {
+                        spawn = m;
+                    }
+                }
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (type == null && f.getName().equals("entityType")) {
+                        type = f;
+                    }
+                }
+            }
+            if (spawn == null || type == null) {
+                check(n + "_boss_spawns", false, "block entity " + be + " is not a boss spawner");
+                return;
+            }
+            spawn.setAccessible(true);
+            type.setAccessible(true);
+            net.minecraft.world.entity.EntityType<?> bossType = (net.minecraft.world.entity.EntityType<?>) type.get(be);
+            boolean added = (Boolean) spawn.invoke(be, level);
+            List<net.minecraft.world.entity.Entity> found = level.getEntities((net.minecraft.world.entity.Entity) null,
+                    new net.minecraft.world.phys.AABB(at).inflate(8), e -> e.getType() == bossType);
+            boolean fits = !found.isEmpty() && found.stream().allMatch(level::noCollision);
+            check(n + "_boss_spawns", added && !found.isEmpty(), "type=" + net.minecraft.world.entity.EntityType.getKey(bossType)
+                    + " added=" + added + " found=" + found.size() + " at=" + at);
+            check(n + "_boss_has_room", fits, "boss boxes=" + found.stream().map(e -> e.getBoundingBox().toString()).toList());
+            found.forEach(net.minecraft.world.entity.Entity::discard);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            check(n + "_boss_spawns", false, "exception " + e);
         }
     }
 
