@@ -1,0 +1,32 @@
+{
+  "roles": {
+    "shell": {
+      "default": "minecraft:stone",
+      "blocks": []
+    },
+    "skin": {
+      "default": "minecraft:snow_block",
+      "blocks": []
+    },
+    "lining": {
+      "default": "minecraft:packed_ice",
+      "blocks": []
+    },
+    "lining_glacier": {
+      "default": "minecraft:blue_ice",
+      "blocks": []
+    },
+    "spike_mid": {
+      "default": "minecraft:ice",
+      "blocks": []
+    },
+    "hazard_drift": {
+      "default": "minecraft:powder_snow",
+      "blocks": []
+    },
+    "spawner": {
+      "default": "twilightforest:alpha_yeti_boss_spawner",
+      "blocks": []
+    }
+  }
+}

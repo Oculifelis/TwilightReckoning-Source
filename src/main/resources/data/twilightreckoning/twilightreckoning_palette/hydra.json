@@ -1,0 +1,92 @@
+{
+  "roles": {
+    "hill_stone": {
+      "default": "minecraft:stone",
+      "blocks": []
+    },
+    "hill_stone_alt": {
+      "default": "minecraft:andesite",
+      "blocks": []
+    },
+    "hill_stone_dark": {
+      "default": "minecraft:tuff",
+      "blocks": []
+    },
+    "hill_rubble": {
+      "default": "minecraft:cobblestone",
+      "blocks": []
+    },
+    "hill_moss": {
+      "default": "minecraft:mossy_cobblestone",
+      "blocks": []
+    },
+    "hill_skin": {
+      "default": "minecraft:grass_block",
+      "blocks": []
+    },
+    "hill_skin_moss": {
+      "default": "minecraft:moss_block",
+      "blocks": []
+    },
+    "hill_skin_litter": {
+      "default": "minecraft:podzol",
+      "blocks": []
+    },
+    "hill_skin_dirt": {
+      "default": "minecraft:coarse_dirt",
+      "blocks": []
+    },
+    "ore_coal": {
+      "default": "minecraft:coal_ore",
+      "blocks": []
+    },
+    "ore_iron": {
+      "default": "minecraft:iron_ore",
+      "blocks": []
+    },
+    "ore_gold": {
+      "default": "minecraft:gold_ore",
+      "blocks": []
+    },
+    "ore_redstone": {
+      "default": "minecraft:redstone_ore",
+      "blocks": []
+    },
+    "ore_diamond": {
+      "default": "minecraft:diamond_ore",
+      "blocks": []
+    },
+    "ore_lapis": {
+      "default": "minecraft:lapis_ore",
+      "blocks": []
+    },
+    "floor_gravel": {
+      "default": "minecraft:gravel",
+      "blocks": []
+    },
+    "scorch": {
+      "default": "minecraft:blackstone",
+      "blocks": []
+    },
+    "bones": {
+      "default": "minecraft:bone_block",
+      "blocks": []
+    },
+    "hazard": {
+      "default": "minecraft:lava",
+      "blocks": []
+    },
+    "hazard_bed": {
+      "default": "minecraft:magma_block",
+      "blocks": []
+    },
+    "light": {
+      "default": "minecraft:campfire",
+      "blocks": []
+    },
+    "roots": {
+      "default": "minecraft:hanging_roots",
+      "blocks": []
+    }
+  }
+}

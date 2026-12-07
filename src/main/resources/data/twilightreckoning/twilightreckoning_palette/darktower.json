@@ -1,0 +1,64 @@
+{
+  "roles": {
+    "wall": {
+      "default": "twilightforest:towerwood",
+      "blocks": []
+    },
+    "wall_alt": {
+      "default": "twilightforest:encased_towerwood",
+      "blocks": []
+    },
+    "wall_cracked": {
+      "default": "twilightforest:cracked_towerwood",
+      "blocks": []
+    },
+    "wall_mossy": {
+      "default": "twilightforest:mossy_towerwood",
+      "blocks": []
+    },
+    "beam": {
+      "default": "twilightforest:dark_log",
+      "blocks": []
+    },
+    "floor": {
+      "default": "twilightforest:dark_planks",
+      "blocks": []
+    },
+    "floor_alt": {
+      "default": "minecraft:spruce_planks",
+      "blocks": []
+    },
+    "fence": {
+      "default": "twilightforest:dark_fence",
+      "blocks": []
+    },
+    "window": {
+      "default": "minecraft:black_stained_glass",
+      "blocks": []
+    },
+    "window_lit": {
+      "default": "minecraft:yellow_stained_glass",
+      "blocks": []
+    },
+    "device": {
+      "default": "minecraft:redstone_lamp",
+      "blocks": []
+    },
+    "trap": {
+      "default": "twilightforest:ghast_trap",
+      "blocks": []
+    },
+    "light": {
+      "default": "minecraft:lantern",
+      "blocks": []
+    },
+    "base": {
+      "default": "minecraft:cobblestone",
+      "blocks": []
+    },
+    "base_mossy": {
+      "default": "minecraft:mossy_cobblestone",
+      "blocks": []
+    }
+  }
+}

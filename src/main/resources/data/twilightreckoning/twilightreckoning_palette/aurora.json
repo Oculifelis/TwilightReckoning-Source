@@ -1,0 +1,44 @@
+{
+  "roles": {
+    "wall": {
+      "default": "twilightforest:aurora_block",
+      "blocks": []
+    },
+    "pillar": {
+      "default": "twilightforest:aurora_pillar",
+      "blocks": []
+    },
+    "trim": {
+      "default": "minecraft:quartz_bricks",
+      "blocks": []
+    },
+    "glass": {
+      "default": "twilightforest:auroralized_glass",
+      "blocks": []
+    },
+    "roof": {
+      "default": "twilightforest:aurora_slab",
+      "blocks": []
+    },
+    "roof_fill": {
+      "default": "minecraft:packed_ice",
+      "blocks": []
+    },
+    "floor_inlay": {
+      "default": "minecraft:blue_ice",
+      "blocks": []
+    },
+    "light": {
+      "default": "minecraft:sea_lantern",
+      "blocks": []
+    },
+    "spawner": {
+      "default": "twilightforest:snow_queen_boss_spawner",
+      "blocks": []
+    },
+    "spike_mid": {
+      "default": "minecraft:ice",
+      "blocks": []
+    }
+  }
+}

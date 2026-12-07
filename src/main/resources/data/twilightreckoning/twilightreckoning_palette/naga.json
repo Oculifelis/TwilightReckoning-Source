@@ -1,0 +1,89 @@
+{
+  "roles": {
+    "wall": {
+      "default": "minecraft:stone_bricks",
+      "blocks": [
+        {
+          "block": "minecraft:stone_bricks",
+          "weight": 6
+        },
+        {
+          "block": "minecraft:mossy_stone_bricks",
+          "weight": 2
+        },
+        {
+          "block": "minecraft:cracked_stone_bricks",
+          "weight": 2
+        }
+      ]
+    },
+    "wall_mossy": {
+      "default": "minecraft:mossy_stone_bricks",
+      "blocks": []
+    },
+    "wall_decayed": {
+      "default": "minecraft:cracked_stone_bricks",
+      "blocks": []
+    },
+    "trim": {
+      "default": "twilightforest:spiral_bricks",
+      "blocks": []
+    },
+    "pillar": {
+      "default": "twilightforest:nagastone_pillar",
+      "blocks": []
+    },
+    "kerb": {
+      "default": "twilightforest:nagastone",
+      "blocks": []
+    },
+    "eye": {
+      "default": "twilightforest:nagastone_head",
+      "blocks": []
+    },
+    "path": {
+      "default": "twilightforest:etched_nagastone",
+      "blocks": []
+    },
+    "coping": {
+      "default": "minecraft:stone_brick_slab",
+      "blocks": []
+    },
+    "border": {
+      "default": "twilightforest:mossy_etched_nagastone",
+      "blocks": []
+    },
+    "hedge": {
+      "default": "twilightforest:twilight_oak_leaves",
+      "blocks": []
+    },
+    "hedge_trunk": {
+      "default": "twilightforest:twilight_oak_log",
+      "blocks": []
+    },
+    "floor": {
+      "default": "minecraft:grass_block",
+      "blocks": []
+    },
+    "fill": {
+      "default": "minecraft:dirt",
+      "blocks": []
+    },
+    "moss": {
+      "default": "minecraft:moss_carpet",
+      "blocks": []
+    },
+    "water": {
+      "default": "minecraft:water",
+      "blocks": []
+    },
+    "hazard": {
+      "default": "minecraft:lava",
+      "blocks": []
+    },
+    "light": {
+      "default": "minecraft:lantern",
+      "blocks": []
+    }
+  }
+}

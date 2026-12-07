@@ -1,0 +1,52 @@
+{
+  "roles": {
+    "wall": {
+      "default": "minecraft:mossy_stone_bricks",
+      "blocks": []
+    },
+    "wall_cracked": {
+      "default": "minecraft:cracked_stone_bricks",
+      "blocks": []
+    },
+    "brick": {
+      "default": "minecraft:mud_bricks",
+      "blocks": []
+    },
+    "pillar": {
+      "default": "minecraft:chiseled_stone_bricks",
+      "blocks": []
+    },
+    "trim": {
+      "default": "minecraft:mossy_cobblestone",
+      "blocks": []
+    },
+    "mud": {
+      "default": "minecraft:mud",
+      "blocks": []
+    },
+    "water": {
+      "default": "minecraft:water",
+      "blocks": []
+    },
+    "jet": {
+      "default": "twilightforest:fire_jet",
+      "blocks": []
+    },
+    "vent": {
+      "default": "twilightforest:smoker",
+      "blocks": []
+    },
+    "root": {
+      "default": "minecraft:mangrove_roots",
+      "blocks": []
+    },
+    "log": {
+      "default": "minecraft:mangrove_log",
+      "blocks": []
+    },
+    "leaves": {
+      "default": "minecraft:mangrove_leaves",
+      "blocks": []
+    }
+  }
+}

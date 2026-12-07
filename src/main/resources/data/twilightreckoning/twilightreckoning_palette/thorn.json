@@ -1,0 +1,72 @@
+{
+  "roles": {
+    "ground": {
+      "default": "minecraft:coarse_dirt",
+      "blocks": []
+    },
+    "ground_alt": {
+      "default": "minecraft:podzol",
+      "blocks": []
+    },
+    "ground_stone": {
+      "default": "minecraft:stone",
+      "blocks": []
+    },
+    "ground_moss": {
+      "default": "minecraft:moss_block",
+      "blocks": []
+    },
+    "floor_stone": {
+      "default": "minecraft:cobblestone",
+      "blocks": []
+    },
+    "flag": {
+      "default": "minecraft:stone_bricks",
+      "blocks": []
+    },
+    "flag_mossy": {
+      "default": "minecraft:mossy_stone_bricks",
+      "blocks": []
+    },
+    "flag_cracked": {
+      "default": "minecraft:cracked_stone_bricks",
+      "blocks": []
+    },
+    "lane": {
+      "default": "minecraft:polished_andesite",
+      "blocks": []
+    },
+    "lane_dark": {
+      "default": "minecraft:deepslate_tiles",
+      "blocks": []
+    },
+    "monolith_alt": {
+      "default": "minecraft:tuff",
+      "blocks": []
+    },
+    "monolith_moss": {
+      "default": "minecraft:mossy_cobblestone",
+      "blocks": []
+    },
+    "brown_thorn": {
+      "default": "twilightforest:brown_thorns",
+      "blocks": []
+    },
+    "green_thorn": {
+      "default": "twilightforest:green_thorns",
+      "blocks": []
+    },
+    "thorn_bud": {
+      "default": "twilightforest:thorn_leaves",
+      "blocks": []
+    },
+    "light": {
+      "default": "minecraft:soul_lantern",
+      "blocks": []
+    },
+    "spirit": {
+      "default": "minecraft:soul_fire",
+      "blocks": []
+    }
+  }
+}
