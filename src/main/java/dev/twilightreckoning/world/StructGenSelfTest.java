@@ -71,6 +71,7 @@ public final class StructGenSelfTest {
             Target.revamp(TwilightReckoning.MOD_ID, "thorn_arena", "thorn", 3000, null),
             Target.revamp(TwilightReckoning.MOD_ID, "sunken_bog_ruin", "bog", 1500, null),
             new Target("hedge_maze", id -> id.equals("twilightforest:hedge"), 4000),
+            new Target("labyrinth", id -> id.contains("mazestone"), 20000),
             new Target("final_castle", id -> id.startsWith("twilightforest:castle"), 5000));
 
     private static int tick;
@@ -232,6 +233,9 @@ public final class StructGenSelfTest {
         }
         if (target.name().equals("hedge_maze")) {
             checkHedge(level);
+        }
+        if (target.name().equals("labyrinth")) {
+            checkLabyrinth(level);
         }
         if (target.name().equals("lich_tower")) {
             // The tower stands well above the ground it sits on.
@@ -454,6 +458,93 @@ public final class StructGenSelfTest {
         check("hedge_maze_loot_and_spawners", chests == l.count(HedgeMazeLayout.CHEST) && spawners == l.count(HedgeMazeLayout.SPAWNER)
                 && chests > 0, "chests=" + chests + "/" + l.count(HedgeMazeLayout.CHEST) + " spawners=" + spawners + "/"
                 + l.count(HedgeMazeLayout.SPAWNER) + " lanterns=" + lanterns);
+    }
+
+    // ---- labyrinth --------------------------------------------------------------------------------------------------
+
+    /** Both floors are the larger maze, the lower one has the boss hall, and the hall opens to the Minoshroom room and the maze. */
+    private static void checkLabyrinth(ServerLevel level) {
+        boolean ours = structure.type() == TRStructures.LABYRINTH.get();
+        List<LabyrinthMaze> floors = new ArrayList<>();
+        LabyrinthHallPiece hall = null;
+        int vanillaFloors = 0;
+        int bossRooms = 0;
+        for (StructurePiece pc : start.getPieces()) {
+            if (pc instanceof LabyrinthMaze m) {
+                floors.add(m);
+            } else if (pc instanceof twilightforest.world.components.structures.minotaurmaze.MinotaurMazeComponent) {
+                vanillaFloors++;
+            } else if (pc instanceof LabyrinthHallPiece h) {
+                hall = h;
+            } else if (pc instanceof twilightforest.world.components.structures.minotaurmaze.MazeRoomBossComponent) {
+                bossRooms++;
+            }
+        }
+        int width = floors.isEmpty() ? 0 : floors.getFirst().getBoundingBox().getXSpan();
+        check("labyrinth_is_revamp", ours && floors.size() == 2 && vanillaFloors == 0 && hall != null && bossRooms == 1
+                        && width > 22 * 5 + 2,
+                "type_ours=" + ours + " floors=" + floors.size() + " old_floors=" + vanillaFloors + " hall=" + (hall != null)
+                        + " boss_rooms=" + bossRooms + " floor_width=" + width + " pieces=" + start.getPieces().size());
+        if (hall == null) {
+            return;
+        }
+        BoundingBox hb = hall.getBoundingBox();
+        int y = hb.minY() + 1;
+        int span = LabyrinthHallPiece.SPAN;
+        int ring = 0;
+        int open = 0;
+        for (int i = 0; i < span; i++) {
+            for (int k = 0; k < span; k++) {
+                if (LabyrinthHallPiece.inRing(i, k)) {
+                    ring++;
+                    if (!solid(level, new BlockPos(hb.minX() + i, y, hb.minZ() + k))
+                            && !solid(level, new BlockPos(hb.minX() + i, y + 1, hb.minZ() + k))) {
+                        open++;
+                    }
+                }
+            }
+        }
+        // flood the hall floor from a ring corner: it must reach the Minoshroom room and a doorway out to the maze
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        ArrayDeque<BlockPos> q = new ArrayDeque<>();
+        BlockPos first = new BlockPos(hb.minX() + 3, y, hb.minZ() + 3);
+        q.add(first);
+        seen.add(first.asLong());
+        boolean reachedRoom = false;
+        boolean reachedMaze = false;
+        while (!q.isEmpty()) {
+            BlockPos f = q.poll();
+            int i = f.getX() - hb.minX();
+            int k = f.getZ() - hb.minZ();
+            if (i < 0 || k < 0 || i >= span || k >= span) {
+                reachedMaze = true;
+                continue;
+            }
+            if (i > LabyrinthHallPiece.INNER_MIN + 1 && i < LabyrinthHallPiece.INNER_MAX - 1
+                    && k > LabyrinthHallPiece.INNER_MIN + 1 && k < LabyrinthHallPiece.INNER_MAX - 1) {
+                reachedRoom = true;
+            }
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockPos n = f.relative(d);
+                if (!solid(level, n) && !solid(level, n.above()) && seen.add(n.asLong())) {
+                    q.add(n);
+                }
+            }
+        }
+        check("labyrinth_boss_hall", open >= ring * 85 / 100 && reachedRoom && reachedMaze,
+                "ring=" + ring + " open=" + open + " reaches_boss_room=" + reachedRoom + " reaches_maze=" + reachedMaze + " hall=" + hb);
+        int spawners = 0;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = hb.minX(); x <= hb.maxX(); x++) {
+            for (int z = hb.minZ(); z <= hb.maxZ(); z++) {
+                for (int yy = hb.minY(); yy <= hb.maxY(); yy++) {
+                    if (BuiltInRegistries.BLOCK.getKey(level.getBlockState(p.set(x, yy, z)).getBlock()).getPath().contains("minoshroom")) {
+                        spawners++;
+                    }
+                }
+            }
+        }
+        check("labyrinth_boss_spawner", spawners == 1, "minoshroom_spawners_in_hall=" + spawners);
     }
 
     // ---- revamped structures ----------------------------------------------------------------------------------------

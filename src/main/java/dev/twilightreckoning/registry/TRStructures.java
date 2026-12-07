@@ -37,6 +37,13 @@ public final class TRStructures {
     public static final DeferredHolder<StructurePieceType, StructurePieceType> HEDGE_MAZE_PIECE =
         PIECES.register("hedge_maze_piece", () -> (StructurePieceType.ContextlessType) dev.twilightreckoning.world.HedgeMazePiece::new);
 
+    public static final DeferredHolder<StructureType<?>, StructureType<dev.twilightreckoning.world.TRLabyrinthStructure>> LABYRINTH =
+        TYPES.register("labyrinth", () -> () -> dev.twilightreckoning.world.TRLabyrinthStructure.CODEC);
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> LABYRINTH_MAZE =
+        PIECES.register("labyrinth_maze", () -> (StructurePieceType) dev.twilightreckoning.world.LabyrinthMaze::new);
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> LABYRINTH_HALL =
+        PIECES.register("labyrinth_hall", () -> (StructurePieceType.ContextlessType) dev.twilightreckoning.world.LabyrinthHallPiece::new);
+
     public static void register(IEventBus modBus) {
         TYPES.register(modBus);
         PIECES.register(modBus);
