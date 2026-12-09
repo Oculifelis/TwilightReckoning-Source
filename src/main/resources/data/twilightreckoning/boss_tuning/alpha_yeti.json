@@ -1,5 +1,6 @@
 {
   "cooldown": 70,
+  "projectiles_always_hurt": 1,
   "walk_speed": 1.0,
   "hit_margin": 0.3,
   "swipe_reach": 2.6,
