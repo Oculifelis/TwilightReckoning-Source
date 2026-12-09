@@ -177,6 +177,11 @@ public final class RealFightSelfTest {
             // A FakePlayer starts invulnerable, and Mob.getTarget() drops invulnerable targets; a real player is not.
             player.setInvulnerable(false);
             player.getAbilities().invulnerable = false;
+            // In the level, so boss attacks that look for nearby players find and hit it, as they would a real player.
+            player.snapTo(centre.getX() + 0.5, floorY, centre.getZ() + 0.5, 0, 0);
+            level.addNewPlayer(player);
+            // a FakePlayer never ticks its connection, so mark its client loaded or every hit on it is refused
+            player.connection.markClientLoaded();
             log("bosses=" + bosses);
             nextBoss(server, level);
             return;
@@ -217,6 +222,8 @@ public final class RealFightSelfTest {
         stageTick = 0;
         targetTicks = runningTicks = hits = landed = 0;
         naturalTarget = reloaded = guardChecked = ended = false;
+        bossHitsOnPlayer = unwarned = warnLogs = 0;
+        shortestWarn = Integer.MAX_VALUE;
         reloadAt = guardAt = -1;
         guardTries = untouchRun = maxUntouchRun = endedAt = seenAlive = strayLogs = 0;
         java.util.Arrays.fill(band, false);
@@ -328,6 +335,8 @@ public final class RealFightSelfTest {
         player.snapTo(px, floorY, pz, 0, 0);
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, boss.getEyePosition());
         player.setHealth(player.getMaxHealth());
+        // a FakePlayer does not tick, so its hurt cooldown never runs out by itself
+        player.invulnerableTime = 0;
 
         // Target: retaliation on a real hit first (as for a real player), then set it like a nearby-player scan would.
         LivingEntity target = boss.getTarget();
@@ -381,6 +390,84 @@ public final class RealFightSelfTest {
 
     private int landedAtReload;
     private int strayLogs;
+
+    // warning check: every boss hit on the player must follow a red warning of at least the minimum length
+    private int bossHitsOnPlayer;
+    private int unwarned;
+    private int shortestWarn = Integer.MAX_VALUE;
+    private int warnLogs;
+
+    /** How long the attacker's red warning ran before this hit, or -1 if none was live within 40 ticks. */
+    private static long warnedFor(Telegraph.Run r, long now) {
+        if (r == null) {
+            return -1;
+        }
+        long best = -1;
+        long[][] runs = {{r.start, r.last}, {r.prevStart, r.prevLast}};
+        for (long[] run : runs) {
+            if (run[0] == Long.MIN_VALUE || run[0] > now || now - run[1] > 40) {
+                continue;
+            }
+            best = Math.max(best, Math.min(now, run[1] + 3) - run[0]);
+        }
+        return best;
+    }
+
+    private Entity bossOf(Entity attacker) {
+        if (attacker instanceof net.neoforged.neoforge.entity.PartEntity<?> part) {
+            attacker = part.getParent();
+        }
+        if (attacker == null || boss == null) {
+            return null;
+        }
+        return attacker == boss || attacker.getType() == boss.getType() ? attacker : null;
+    }
+
+    /** The mod or Twilight Forest code that dealt the hit, for the log. */
+    private static String origin() {
+        StringBuilder b = new StringBuilder();
+        int n = 0;
+        for (StackTraceElement f : Thread.currentThread().getStackTrace()) {
+            String c = f.getClassName();
+            if ((c.startsWith("twilightforest.") || c.startsWith("dev.twilightreckoning.")) && !c.contains("RealFightSelfTest") && n++ < 5) {
+                b.append(c.substring(c.lastIndexOf('.') + 1)).append('.').append(f.getMethodName()).append(':').append(f.getLineNumber()).append(' ');
+            }
+        }
+        return b.toString();
+    }
+
+    private void checkWarned(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) {
+        net.minecraft.world.damagesource.DamageSource src = e.getSource();
+        Entity attacker = bossOf(src.getEntity());
+        if (attacker == null) {
+            attacker = bossOf(src.getDirectEntity());
+        }
+        if (attacker == null) {
+            return;
+        }
+        ServerLevel level = (ServerLevel) player.level();
+        long now = level.getGameTime();
+        long warned = Math.max(warnedFor(Telegraph.run(attacker), now), warnedFor(Telegraph.run(level), now));
+        double raw = e.getAmount() / (src.scalesWithDifficulty() ? 1.5 : 1.0);
+        int min = raw >= Telegraph.bigHitDamage(name) ? Telegraph.minBigWarn(name) : Telegraph.minWarn(name);
+        bossHitsOnPlayer++;
+        shortestWarn = (int) Math.min(shortestWarn, warned);
+        if (warned < min) {
+            unwarned++;
+            if (warnLogs++ < 12) {
+                log(name + " UNWARNED hit " + src.getMsgId() + " raw=" + String.format("%.1f", raw) + " warned=" + warned + " min=" + min
+                        + " from=" + src.getEntity() + " direct=" + src.getDirectEntity() + " via " + origin());
+            }
+        }
+    }
+
+    /** Runs last, after every handler that cancels hits the fight does not deal, so only hits that land are judged. */
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public void onPlayerHurt(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) {
+        if (player != null && e.getEntity() == player && boss != null) {
+            checkWarned(e);
+        }
+    }
 
     @SubscribeEvent
     public void onIncoming(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) {
@@ -573,6 +660,8 @@ public final class RealFightSelfTest {
         }
         check(maxUntouchRun <= 600, "never_stuck_untouchable", "longest untouchable run " + maxUntouchRun + " ticks");
         check(reloaded, "reload_done", "");
+        check(unwarned == 0, "warned_before_every_hit", "boss hits on player=" + bossHitsOnPlayer + " unwarned=" + unwarned
+                + " shortest warning=" + (bossHitsOnPlayer == 0 ? "-" : String.valueOf(shortestWarn)) + " min=" + Telegraph.minWarn(name) + "/" + Telegraph.minBigWarn(name));
         if (lich) {
             check(shieldBrokenAt >= 0, "lich_shield_broken_by_player_bolts", "at " + shieldBrokenAt);
             check(maxOurPhase >= 3, "lich_reaches_phase_3", "max phase " + maxOurPhase);

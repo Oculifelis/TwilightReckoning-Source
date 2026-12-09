@@ -203,6 +203,11 @@ public final class HydraFightGoal extends Goal {
         return BossTuning.integer(HydraRework.NAME, key, fallback);
     }
 
+    /** A damaging wind-up from tuning, never shorter than the shared minimum (longer minimum for big hits). */
+    private static int warnTicks(String key, int fallback, double damage) {
+        return Telegraph.windup(HydraRework.NAME, ni(key, fallback), damage);
+    }
+
     private static void stat(String key) {
         STATS.merge(key, 1, Integer::sum);
     }
@@ -461,6 +466,7 @@ public final class HydraFightGoal extends Goal {
         phase2 = true;
         boss.addTag(HydraRework.TAG_PHASE2);
         stat("phase2");
+        Telegraph.phase(level, boss);
         boss.playSound(SoundEvents.RAVAGER_ROAR, 3.0f, 0.6f);
         for (int i = 3; i < MANAGED; i++) {
             if (hc(i).isDead() && !heads[i].growing) {
@@ -477,6 +483,7 @@ public final class HydraFightGoal extends Goal {
         heldYaw = boss.getYRot();
         bodyAct = BodyAct.RISE;
         bodyT = 0;
+        Telegraph.phase(level, boss);
         boss.playSound(SoundEvents.RAVAGER_ROAR, 4.0f, 0.4f);
         level.sendParticles(ParticleTypes.LAVA, boss.getX(), boss.getY() + 2, boss.getZ(), 30, 3, 1, 3, 0.1);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, boss.getX(), boss.getY() + 2, boss.getZ(), 30, 3, 1, 3, 0.05);
@@ -491,6 +498,7 @@ public final class HydraFightGoal extends Goal {
         h.cycle = 0;
         grow(level, h, (int) n("last_head_toughness", 80));
         stat("last_head");
+        Telegraph.phase(level, boss);
         boss.playSound(SoundEvents.RAVAGER_ROAR, 4.0f, 0.8f);
     }
 
@@ -713,7 +721,7 @@ public final class HydraFightGoal extends Goal {
         }
         if (h.step == 1) {
             St.hold(c, "FLAME_BEGINNING");
-            if (h.t >= ni("flame_windup", 30)) {
+            if (h.t >= warnTicks("flame_windup", 38, n("flame_damage", 5.0))) {
                 h.step = 2;
                 h.t = 0;
                 St.go(c, "FLAMING");
@@ -748,14 +756,16 @@ public final class HydraFightGoal extends Goal {
         Vec3 dir = new Vec3(Math.cos(h.ang), 0, Math.sin(h.ang));
         Vec3 perp = new Vec3(-dir.z, 0, dir.x);
         double w = n("bite_width", 3.0) / 2;
-        int windup = ni("bite_windup", 36);
+        int windup = warnTicks("bite_windup", 45, n("bite_damage", 16.0));
         if (h.t % 2 == 0) {
             Vec3 a = h.apex.add(0, 0.1, 0);
             Vec3 b = a.add(dir.scale(h.len));
-            Telegraph.line(level, a.add(perp.scale(w)), b.add(perp.scale(w)), Telegraph.WARN);
-            Telegraph.line(level, a.subtract(perp.scale(w)), b.subtract(perp.scale(w)), Telegraph.WARN);
-            Telegraph.line(level, b.add(perp.scale(w)), b.subtract(perp.scale(w)), Telegraph.WARN);
-            Telegraph.line(level, a, a.add(dir.scale(h.len * Math.min(1.0, h.t / (double) windup))), Telegraph.WARN);
+            Telegraph.lane(level, a, b, w, Telegraph.WARN);
+            // a white stripe runs up the lane as the bite gets close
+            double prog = Math.min(1.0, h.t / (double) windup);
+            if (prog >= 0.5) {
+                Telegraph.line(level, a, a.add(dir.scale(h.len * (prog - 0.5) * 2)), Telegraph.HOT);
+            }
         }
         if (h.t < ni("bite_open", 18)) {
             St.hold(c, "BITE_READY");
@@ -788,7 +798,7 @@ public final class HydraFightGoal extends Goal {
         HydraHeadContainer c = hc(h.i);
         St.hold(c, "MORTAR_BEGINNING");
         double radius = n("mortar_radius", 2.5);
-        int windup = ni("mortar_windup", 40);
+        int windup = warnTicks("mortar_windup", 50, n("mortar_damage", 8.0));
         int gap = ni("mortar_gap", 8);
         if (h.t % 2 == 0) {
             double prog = h.step == 1 ? h.t / (double) windup : 1.0;
@@ -882,9 +892,9 @@ public final class HydraFightGoal extends Goal {
         }
         bodyT++;
         switch (bodyAct) {
-            case TAIL -> tickSector(level, now, c, ni("tail_windup", 30), Math.toRadians(n("tail_half_degrees", 70)),
+            case TAIL -> tickSector(level, now, c, warnTicks("tail_windup", 38, n("tail_damage", 12.0)), Math.toRadians(n("tail_half_degrees", 70)),
                     n("tail_inner", 2.0), n("tail_radius", 13.0), n("tail_damage", 12.0), "hit_tail");
-            case STOMP -> tickSector(level, now, c, ni("stomp_windup", 25), Math.toRadians(n("stomp_half_degrees", 60)),
+            case STOMP -> tickSector(level, now, c, warnTicks("stomp_windup", 34, n("stomp_damage", 14.0)), Math.toRadians(n("stomp_half_degrees", 60)),
                     0, n("stomp_radius", 9.0), n("stomp_damage", 14.0), "hit_stomp");
             case RING -> tickRing(level, now, c);
             default -> bodyAct = BodyAct.NONE;
@@ -922,11 +932,12 @@ public final class HydraFightGoal extends Goal {
         double start = n("ring_start", 3.0);
         double end = n("ring_end", 16.0);
         if (bodyStep == 1) {
+            int windup = warnTicks("ring_windup", 38, n("ring_damage", 8.0));
             if (bodyT % 2 == 0) {
-                Telegraph.circle(level, c, start, bodyT / (double) ni("ring_windup", 30), Telegraph.WARN);
+                Telegraph.circle(level, c, start, bodyT / (double) windup, Telegraph.WARN);
                 Telegraph.circle(level, c, end, 0, Telegraph.WARN);
             }
-            if (bodyT >= ni("ring_windup", 30)) {
+            if (bodyT >= windup) {
                 bodyStep = 2;
                 bodyT = 0;
                 boss.playSound(SoundEvents.LAVA_POP, 3.0f, 0.5f);

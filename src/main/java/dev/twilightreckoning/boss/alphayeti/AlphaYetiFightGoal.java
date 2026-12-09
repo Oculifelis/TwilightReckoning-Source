@@ -101,6 +101,11 @@ public final class AlphaYetiFightGoal extends Goal {
         return BossTuning.num(AlphaYetiRework.NAME, key, fallback);
     }
 
+    /** A damaging wind-up from tuning, never shorter than the shared minimum (longer minimum for big hits). */
+    private static int warnTicks(String key, double fallback, double damage) {
+        return Telegraph.windup(AlphaYetiRework.NAME, n(key, fallback), damage);
+    }
+
     private static void stat(String key) {
         STATS.merge(key, 1, Integer::sum);
     }
@@ -229,10 +234,12 @@ public final class AlphaYetiFightGoal extends Goal {
         }
         if (!phase2 && healthFrac() <= n("phase2_health", 0.66)) {
             phase2 = true;
+            Telegraph.phase(level, boss);
             stat("phase2");
         }
         if (!phase3 && healthFrac() <= n("phase3_health", 0.33)) {
             phase3 = true;
+            Telegraph.phase(level, boss);
             stat("phase3");
         }
         tickDrops(level);
@@ -345,7 +352,7 @@ public final class AlphaYetiFightGoal extends Goal {
             }
             if (d.bomb) {
                 if (d.left == d.warn - 1) {
-                    Telegraph.line(level, boss.position().add(0, boss.getBbHeight() * 0.7, 0), d.pos.add(0, 0.3, 0), Telegraph.RUNE);
+                    Telegraph.line(level, boss.position().add(0, boss.getBbHeight() * 0.7, 0), d.pos.add(0, 0.3, 0), Telegraph.WARN);
                 }
             } else if (d.left % 4 == 0) {
                 // Loose snow trickling from above the mark.
@@ -379,7 +386,7 @@ public final class AlphaYetiFightGoal extends Goal {
     // ---------------------------------------------------------------- claw swipe
 
     private void tickSwipe(ServerLevel level) {
-        int warn = (int) n("swipe_windup", 16);
+        int warn = warnTicks("swipe_windup", 24, n("swipe_damage", 7));
         double reach = swipeReach();
         double half = Math.toRadians(n("swipe_arc_degrees", 120) / 2);
         double a = Math.atan2(dir.z, dir.x);
@@ -438,7 +445,7 @@ public final class AlphaYetiFightGoal extends Goal {
             boss.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             // The first bomb lands on the player, the rest scatter around them.
             Vec3 at = t == 1 ? new Vec3(target.getX(), groundY, target.getZ()) : scatter(level, target, n("bomb_spread", 4));
-            addDrop(at, n("bomb_radius", 2.0), (int) n("bomb_windup", 30), n("bomb_damage", 6), "bomb_hit", true);
+            addDrop(at, n("bomb_radius", 2.0), warnTicks("bomb_windup", 38, n("bomb_damage", 6)), n("bomb_damage", 6), "bomb_hit", true);
         }
         if (t >= stagger * count + 10) {
             begin(Act.RECOVER);
@@ -448,7 +455,7 @@ public final class AlphaYetiFightGoal extends Goal {
     // ---------------------------------------------------------------- slam ring (jump it)
 
     private void tickSlamWarn(ServerLevel level) {
-        int warn = (int) n("slam_windup", 28);
+        int warn = warnTicks("slam_windup", 35, n("slam_damage", 8));
         double r = n("slam_radius", 7);
         hold();
         if (t == 1) {
@@ -507,7 +514,7 @@ public final class AlphaYetiFightGoal extends Goal {
     }
 
     private void tickChargeWarn(ServerLevel level) {
-        int warn = (int) n("charge_windup", 30);
+        int warn = warnTicks("charge_windup", 38, n("charge_damage", 11));
         double len = n("charge_length", 16);
         hold();
         face(dir);
@@ -516,12 +523,7 @@ public final class AlphaYetiFightGoal extends Goal {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SNOW_BLOCK.defaultBlockState()), boss.getX(), groundY + 0.1, boss.getZ(), 10, 0.6, 0.1, 0.6, 0.1);
         }
         if (t % 3 == 0) {
-            Vec3 side = new Vec3(-dir.z, 0, dir.x).scale(halfWidth());
-            Vec3 start = new Vec3(origin.x, groundY + 0.1, origin.z);
-            Vec3 endPos = start.add(dir.scale(len));
-            Telegraph.line(level, start.add(side), endPos.add(side), Telegraph.WARN);
-            Telegraph.line(level, start.subtract(side), endPos.subtract(side), Telegraph.WARN);
-            Telegraph.line(level, endPos.add(side), endPos.subtract(side), Telegraph.WARN);
+            drawChargeLane(level, len);
         }
         if (t >= warn) {
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.2f, 0.8f);
@@ -531,9 +533,18 @@ public final class AlphaYetiFightGoal extends Goal {
         }
     }
 
+    private void drawChargeLane(ServerLevel level, double len) {
+        Vec3 start = new Vec3(origin.x, groundY + 0.1, origin.z);
+        Telegraph.lane(level, start, start.add(dir.scale(len)), halfWidth(), Telegraph.WARN);
+    }
+
     private void tickCharge(ServerLevel level) {
         double speed = n("charge_speed", 0.8);
         face(dir);
+        // The lane stays marked while the charge runs down it.
+        if (t % 3 == 0) {
+            drawChargeLane(level, n("charge_length", 16));
+        }
         boss.setDeltaMovement(dir.x * speed, boss.getDeltaMovement().y, dir.z * speed);
         boss.hurtMarked = true;
         if (t % 2 == 0) {
@@ -595,7 +606,7 @@ public final class AlphaYetiFightGoal extends Goal {
         }
         if (target != null && t % stagger == 1 && t / stagger < count) {
             Vec3 at = t == 1 ? new Vec3(target.getX(), groundY, target.getZ()) : scatter(level, target, n("icicle_spread", 7));
-            addDrop(at, n("icicle_radius", 1.5), (int) n("icicle_windup", 40), n("icicle_damage", 8), "icicle_hit", false);
+            addDrop(at, n("icicle_radius", 1.5), warnTicks("icicle_windup", 50, n("icicle_damage", 8)), n("icicle_damage", 8), "icicle_hit", false);
         }
         if (t >= stagger * count + 10) {
             begin(Act.RECOVER);
@@ -609,7 +620,7 @@ public final class AlphaYetiFightGoal extends Goal {
     }
 
     private void tickAvalancheWarn(ServerLevel level) {
-        int warn = (int) n("avalanche_windup", 50);
+        int warn = warnTicks("avalanche_windup", 62, n("avalanche_damage", 10));
         double len = n("avalanche_length", 22);
         double hw = n("avalanche_width", 14) / 2;
         double gap = n("avalanche_gap", 3.0);
@@ -624,18 +635,7 @@ public final class AlphaYetiFightGoal extends Goal {
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.6f, 0.35f);
         }
         if (t % 3 == 0) {
-            Vec3 s = side();
-            Vec3 start = new Vec3(origin.x, groundY + 0.1, origin.z);
-            Vec3 endPos = start.add(dir.scale(len));
-            Telegraph.line(level, start.add(s.scale(hw)), endPos.add(s.scale(hw)), Telegraph.WARN);
-            Telegraph.line(level, start.subtract(s.scale(hw)), endPos.subtract(s.scale(hw)), Telegraph.WARN);
-            Telegraph.line(level, start.add(s.scale(hw)), start.subtract(s.scale(hw)), Telegraph.WARN);
-            Telegraph.line(level, endPos.add(s.scale(hw)), endPos.subtract(s.scale(hw)), Telegraph.WARN);
-            // The gap: a lane of safe green running the whole length.
-            Vec3 g0 = start.add(s.scale(gapOffset - gap / 2));
-            Vec3 g1 = start.add(s.scale(gapOffset + gap / 2));
-            Telegraph.line(level, g0, g0.add(dir.scale(len)), Telegraph.SAFE);
-            Telegraph.line(level, g1, g1.add(dir.scale(len)), Telegraph.SAFE);
+            drawAvalanche(level, 0, len, hw, gap);
         }
         if (t % 5 == 0) {
             level.sendParticles(ParticleTypes.SNOWFLAKE, origin.x, groundY + 5, origin.z, 20, hw * 0.6, 1, hw * 0.6, 0.02);
@@ -647,6 +647,23 @@ public final class AlphaYetiFightGoal extends Goal {
         }
     }
 
+    /** The marked band from "from" to "len" along the path, with the safe gap lane in green. */
+    private void drawAvalanche(ServerLevel level, double from, double len, double hw, double gap) {
+        Vec3 s = side();
+        Vec3 start = new Vec3(origin.x, groundY + 0.1, origin.z).add(dir.scale(from));
+        Vec3 endPos = new Vec3(origin.x, groundY + 0.1, origin.z).add(dir.scale(len));
+        len -= from;
+        Telegraph.line(level, start.add(s.scale(hw)), endPos.add(s.scale(hw)), Telegraph.WARN);
+        Telegraph.line(level, start.subtract(s.scale(hw)), endPos.subtract(s.scale(hw)), Telegraph.WARN);
+        Telegraph.line(level, start.add(s.scale(hw)), start.subtract(s.scale(hw)), Telegraph.WARN);
+        Telegraph.line(level, endPos.add(s.scale(hw)), endPos.subtract(s.scale(hw)), Telegraph.WARN);
+        // The gap: a lane of safe green running the whole length.
+        Vec3 g0 = start.add(s.scale(gapOffset - gap / 2));
+        Vec3 g1 = start.add(s.scale(gapOffset + gap / 2));
+        Telegraph.line(level, g0, g0.add(dir.scale(len)), Telegraph.SAFE);
+        Telegraph.line(level, g1, g1.add(dir.scale(len)), Telegraph.SAFE);
+    }
+
     private void tickAvalanche(ServerLevel level) {
         double len = n("avalanche_length", 22);
         double hw = n("avalanche_width", 14) / 2;
@@ -656,6 +673,10 @@ public final class AlphaYetiFightGoal extends Goal {
         front = Math.min(len, front + n("avalanche_speed", 0.6));
         Vec3 s = side();
         Vec3 c = new Vec3(origin.x, groundY, origin.z).add(dir.scale(front));
+        // The part of the band not yet swept stays marked.
+        if (t % 3 == 0 && front < len - 0.5) {
+            drawAvalanche(level, front, len, hw, gap);
+        }
         if (t % 2 == 0) {
             level.playSound(null, c.x, c.y, c.z, SoundEvents.POWDER_SNOW_BREAK, SoundSource.HOSTILE, 0.8f, 0.5f);
         }
@@ -700,6 +721,7 @@ public final class AlphaYetiFightGoal extends Goal {
         hold();
         if (t == 1) {
             boss.addTag(AlphaYetiRework.TAG_UNTOUCHABLE);
+            Telegraph.phase(level, boss);
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 2.0f, 0.3f);
         }
         if (t % 4 == 0) {
@@ -726,7 +748,7 @@ public final class AlphaYetiFightGoal extends Goal {
             if (whiteoutTimer % 10 == 0) {
                 level.sendParticles(ParticleTypes.SNOWFLAKE, target.getX(), target.getY() + 3, target.getZ(), 30, 6, 2, 6, 0.05);
             }
-            addDrop(new Vec3(target.getX(), boss.getY(), target.getZ()), n("whiteout_radius", 1.5), (int) n("whiteout_windup", 30),
+            addDrop(new Vec3(target.getX(), boss.getY(), target.getZ()), n("whiteout_radius", 1.5), warnTicks("whiteout_windup", 38, n("whiteout_damage", 6)),
                     n("whiteout_damage", 6), "whiteout_hit", false);
         }
     }

@@ -49,6 +49,12 @@ public final class NagaFightGoal extends Goal {
     private double gapStart;
     private double groundY;
     private int chargeTicks;
+    /** Ticks left on a marked bite, 0 when none is wound up. */
+    private int biteWarn;
+    private int biteTotal;
+
+    /** True while this goal deals its own (warned) damage; any other hit from a reworked Naga is cancelled. */
+    static boolean striking;
 
     public NagaFightGoal(Naga naga) {
         this.naga = naga;
@@ -92,6 +98,21 @@ public final class NagaFightGoal extends Goal {
         naga.setDazed(false);
         naga.setCharging(false);
         act = Act.NONE;
+        biteWarn = 0;
+    }
+
+    /** Damage dealt by this goal; it is the only damage a reworked Naga deals, and every call follows a red warning. */
+    private void strike(ServerLevel level, ServerPlayer p, double damage) {
+        striking = true;
+        try {
+            p.hurtServer(level, naga.damageSources().mobAttack(naga), (float) damage);
+        } finally {
+            striking = false;
+        }
+    }
+
+    private static int warn(String key, double fallback, double damage) {
+        return Telegraph.windup(NagaRework.NAME, n(key, fallback), damage);
     }
 
     private boolean expert(ServerLevel level) {
@@ -158,13 +179,37 @@ public final class NagaFightGoal extends Goal {
 
     // ---------------------------------------------------------------- approach and choosing
 
+    private static final double BITE_REACH = 3.0;
+
     private void tickApproach(ServerLevel level, LivingEntity target) {
         naga.getLookControl().setLookAt(target, 30, 30);
         naga.getNavigation().moveTo(target, 1.0 * speedMul());
-        if (naga.distanceToSqr(target) < 9.0 && biteCd <= 0) {
-            naga.doHurtTarget(level, target);
-            biteCd = 25;
-            stat("bite");
+        if (biteWarn > 0) {
+            // a marked bite: the ring is the bite's reach round the Naga, it lands when the wind-up ends
+            biteWarn--;
+            int done = biteTotal - biteWarn;
+            if (done % 3 == 1 || biteWarn == 0) {
+                Telegraph.circle(level, naga.position(), BITE_REACH, (double) done / biteTotal, Telegraph.WARN);
+            }
+            if (biteWarn == 0) {
+                if (naga.distanceToSqr(target) < BITE_REACH * BITE_REACH) {
+                    striking = true;
+                    try {
+                        naga.doHurtTarget(level, target);
+                    } finally {
+                        striking = false;
+                    }
+                    stat("bite");
+                }
+                biteCd = 25;
+            }
+            return;
+        }
+        if (naga.distanceToSqr(target) < BITE_REACH * BITE_REACH && biteCd <= 0) {
+            biteTotal = warn("bite_windup", 26, 0);
+            biteWarn = biteTotal;
+            Telegraph.circle(level, naga.position(), BITE_REACH, 0, Telegraph.WARN);
+            stat("bite_warn");
         }
         if (!shed && expert(level) && naga.getHealth() / naga.getMaxHealth() <= n("expert_health", 0.3)) {
             naga.getNavigation().stop();
@@ -207,12 +252,14 @@ public final class NagaFightGoal extends Goal {
     }
 
     private void tickChargeWarn(ServerLevel level) {
-        int warn = (int) n("charge_windup", 35);
+        int warn = warn("charge_windup", 44, n("charge_damage", 10));
         naga.getNavigation().stop();
         naga.setYRot((float) Math.toDegrees(Math.atan2(-dir.x, dir.z)));
         naga.setYBodyRot(naga.getYRot());
         if (t % 3 == 0) {
             level.playSound(null, naga.getX(), naga.getY(), naga.getZ(), SoundEvents.BONE_BLOCK_HIT, SoundSource.HOSTILE, 1.0f, 0.5f + 1.2f * t / warn);
+        }
+        if (t % 3 == 0 || t == 1) {
             drawLane(level, Telegraph.WARN);
         }
         if (t >= warn) {
@@ -223,16 +270,16 @@ public final class NagaFightGoal extends Goal {
     }
 
     private void drawLane(ServerLevel level, int color) {
-        Vec3 side = new Vec3(-dir.z, 0, dir.x).scale(halfWidth());
-        Vec3 end = origin.add(dir.scale(chargeLength()));
-        Telegraph.line(level, origin.add(side).add(0, 0.1, 0), end.add(side).add(0, 0.1, 0), color);
-        Telegraph.line(level, origin.subtract(side).add(0, 0.1, 0), end.subtract(side).add(0, 0.1, 0), color);
+        Telegraph.lane(level, origin.add(0, 0.1, 0), origin.add(dir.scale(chargeLength())).add(0, 0.1, 0), halfWidth(), color);
     }
 
     private void tickCharge(ServerLevel level) {
         double speed = n("charge_speed", 1.1) * speedMul();
         naga.setDeltaMovement(dir.x * speed, naga.getDeltaMovement().y, dir.z * speed);
         naga.hurtMarked = true;
+        if (t % 3 == 0) {
+            drawLane(level, Telegraph.WARN);
+        }
         hitPlayers(level, n("charge_damage", 10));
         boolean blocked = naga.horizontalCollision && t > 3;
         if (t >= chargeTicks || blocked) {
@@ -304,12 +351,12 @@ public final class NagaFightGoal extends Goal {
     }
 
     private void tickEruptWarn(ServerLevel level) {
-        int warn = (int) n("erupt_windup", 35);
+        int warn = warn("erupt_windup", 44, n("erupt_damage", 9));
         naga.setDeltaMovement(Vec3.ZERO);
         if (t == 1) {
             level.playSound(null, spot.x, groundY, spot.z, SoundEvents.BONE_BLOCK_HIT, SoundSource.HOSTILE, 1.2f, 0.5f);
         }
-        if (t % 2 == 0) {
+        if (t % 2 == 0 || t == 1) {
             Telegraph.circle(level, new Vec3(spot.x, groundY, spot.z), eruptRadius(), (double) t / warn, Telegraph.WARN);
         }
         if (t >= warn) {
@@ -322,7 +369,7 @@ public final class NagaFightGoal extends Goal {
                 double dx = p.getX() - spot.x;
                 double dz = p.getZ() - spot.z;
                 if (!p.isSpectator() && !p.isCreative() && Math.sqrt(dx * dx + dz * dz) <= eruptRadius() && Math.abs(p.getY() - groundY) < 3) {
-                    p.hurtServer(level, naga.damageSources().mobAttack(naga), (float) n("erupt_damage", 9));
+                    strike(level, p, n("erupt_damage", 9));
                     stat("erupt_hit");
                 }
             }
@@ -358,13 +405,13 @@ public final class NagaFightGoal extends Goal {
     }
 
     private void tickRingWarn(ServerLevel level) {
-        int warn = (int) n("ring_windup", 40);
+        int warn = warn("ring_windup", 50, n("ring_damage", 8));
         naga.getNavigation().stop();
         naga.setDeltaMovement(Vec3.ZERO);
         if (t == 1) {
             level.playSound(null, naga.getX(), naga.getY(), naga.getZ(), SoundEvents.BONE_BLOCK_HIT, SoundSource.HOSTILE, 1.2f, 0.6f);
         }
-        if (t % 4 == 0) {
+        if (t % 3 == 0 || t == 1) {
             double r = ringRadius();
             Vec3 c = new Vec3(spot.x, groundY, spot.z);
             Telegraph.sector(level, c, gapStart + gapWidth(), gapStart + Math.PI * 2, r - halfWidth(), r + halfWidth(), Telegraph.WARN);
@@ -382,6 +429,11 @@ public final class NagaFightGoal extends Goal {
         double previous = ringAngle - (gapStart + gapWidth());
         ringAngle = Math.min(endAngle, ringAngle + n("ring_speed", 1.0) * speedMul() / ringRadius());
         double done = ringAngle - (gapStart + gapWidth());
+        if (t % 3 == 0) {
+            // the part of the ring still to be swept stays marked until the Naga passes
+            double r = ringRadius();
+            Telegraph.sector(level, new Vec3(spot.x, groundY, spot.z), ringAngle, endAngle, r - halfWidth(), r + halfWidth(), Telegraph.WARN);
+        }
         Vec3 p = ringPoint(ringAngle);
         Vec3 tangent = new Vec3(-Math.sin(ringAngle), 0, Math.cos(ringAngle));
         naga.snapTo(p.x, p.y, p.z, (float) Math.toDegrees(Math.atan2(-tangent.x, tangent.z)), 0);
@@ -398,7 +450,7 @@ public final class NagaFightGoal extends Goal {
             }
             double rel = ((Math.atan2(dz, dx) - (gapStart + gapWidth())) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
             if (rel <= done && rel >= previous) {
-                pl.hurtServer(level, naga.damageSources().mobAttack(naga), (float) n("ring_damage", 8));
+                strike(level, pl, n("ring_damage", 8));
                 hitThisAct.add(pl.getUUID());
                 stat("ring_hit");
             }
@@ -417,6 +469,7 @@ public final class NagaFightGoal extends Goal {
         int total = (int) n("shed_ticks", 50);
         if (t == 1) {
             naga.addTag(NagaRework.TAG_UNTOUCHABLE);
+            Telegraph.phase(level, naga);
             level.playSound(null, naga.getX(), naga.getY(), naga.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 1.5f, 0.6f);
         }
         if (t % 4 == 0) {
@@ -441,7 +494,7 @@ public final class NagaFightGoal extends Goal {
             if (p.isSpectator() || p.isCreative() || !hitThisAct.add(p.getUUID())) {
                 continue;
             }
-            p.hurtServer(level, naga.damageSources().mobAttack(naga), (float) damage);
+            strike(level, p, damage);
             p.knockback(1.2, -dir.x, -dir.z);
             stat("charge_hit");
         }

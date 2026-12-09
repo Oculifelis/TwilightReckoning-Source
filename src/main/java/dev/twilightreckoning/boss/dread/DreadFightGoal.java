@@ -103,7 +103,6 @@ public final class DreadFightGoal extends Goal {
     private static final String SAVE_STATES = "tr_dread_states";
 
     private static final int DARK = 0x2A1638;
-    private static final int LIGHT = 0xFFF1B8;
     /** Rune colours of the four anchors: pink, blue, yellow, violet, like the castle's rune bricks. */
     private static final int[] RUNE_COLORS = {0xE36FB4, 0x4F86E0, 0xE8C84A, 0x9A5FD6};
 
@@ -118,6 +117,7 @@ public final class DreadFightGoal extends Goal {
         final double half;
         final int warn;
         final double damage;
+        /** Anchor colour drawn along the middle of the red strip, so players can tell which anchor lashes; WARN for none. */
         final int color;
         int t;
 
@@ -242,6 +242,11 @@ public final class DreadFightGoal extends Goal {
 
     private double margin() {
         return n("hit_margin", 0.3);
+    }
+
+    /** A damaging wind-up raised to the shared minimum for its damage. */
+    private static int warn(double ticks, double damage) {
+        return Telegraph.windup(DreadRework.NAME, ticks, damage);
     }
 
     private void begin(Act a) {
@@ -738,7 +743,7 @@ public final class DreadFightGoal extends Goal {
         Vec3 from = new Vec3(a.base.x, floorAt(level, a.base.x, a.base.y + 0.2, a.base.z), a.base.z);
         Vec3 dir = flat(aim.position().subtract(from));
         double len = Math.min(n("lash_length", 20), flatDist(aim, from) + n("lash_overshoot", 3.0));
-        addLash(from, dir, len, (int) n("lash_windup", 24), n("lash_damage", 6), RUNE_COLORS[a.slot]);
+        addLash(from, dir, len, warn(n("lash_windup", 30), n("lash_damage", 6)), n("lash_damage", 6), RUNE_COLORS[a.slot]);
     }
 
     /** Phase 3 without anchors: the Dread swings its own chains, a fan of marked lines. */
@@ -750,7 +755,7 @@ public final class DreadFightGoal extends Goal {
         for (int i = 0; i < count; i++) {
             double off = (i - (count - 1) / 2.0) * spread;
             Vec3 d = new Vec3(dir.x * Math.cos(off) - dir.z * Math.sin(off), 0, dir.x * Math.sin(off) + dir.z * Math.cos(off));
-            addLash(from, d, n("lash_length", 20), (int) n("lash_windup", 24) + i * 4, n("lash_damage", 6), Telegraph.WARN);
+            addLash(from, d, n("lash_length", 20), warn(n("lash_windup", 30), n("lash_damage", 6)) + i * 4, n("lash_damage", 6), Telegraph.WARN);
         }
         stat("boss_lash");
     }
@@ -772,8 +777,12 @@ public final class DreadFightGoal extends Goal {
             Lash l = it.next();
             l.t++;
             if (l.t < l.warn) {
-                if (l.t % 3 == 0) {
-                    strip(level, l.start, l.dir, l.length, l.half, l.color);
+                if (l.t % 3 == 1) {
+                    strip(level, l.start, l.dir, l.length, l.half, Telegraph.WARN);
+                    if (l.color != Telegraph.WARN) {
+                        Vec3 lift = new Vec3(0, 0.08, 0);
+                        Telegraph.line(level, l.start.add(lift), l.start.add(l.dir.scale(l.length)).add(lift), l.color);
+                    }
                 }
                 continue;
             }
@@ -839,6 +848,7 @@ public final class DreadFightGoal extends Goal {
                 phase = 2;
                 phaseNow = 2;
                 stat("phase2");
+                Telegraph.phase(level, boss);
                 lashes.clear();
                 begin(Act.ROAR);
             } else {
@@ -858,6 +868,7 @@ public final class DreadFightGoal extends Goal {
         refreshAnchors();
         volleyCd = 40;
         stat("expert_relight");
+        Telegraph.phase(level, boss);
         level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.0f, 0.5f);
         save();
     }
@@ -893,10 +904,10 @@ public final class DreadFightGoal extends Goal {
     }
 
     private void tickSlam(ServerLevel level) {
-        int warn = (int) n("slam_windup", 26);
+        int warn = warn(n("slam_windup", 34), n("slam_damage", 8));
         double r = n("slam_radius", 3.0);
         hold();
-        if (t % 2 == 0) {
+        if (t % 2 == 1) {
             for (Vec3 s : slamSpots) {
                 Telegraph.circle(level, s, r, (double) t / warn, Telegraph.WARN);
             }
@@ -942,10 +953,10 @@ public final class DreadFightGoal extends Goal {
     }
 
     private void tickSweepWarn(ServerLevel level) {
-        int warn = (int) n("sweep_windup", 32);
+        int warn = warn(n("sweep_windup", 40), n("sweep_damage", 7));
         hold();
         Vec3 c = new Vec3(sweepAt.x, sweepGround, sweepAt.z);
-        if (t % 3 == 0) {
+        if (t % 3 == 1) {
             Telegraph.circle(level, c, sweepR, (double) t / warn, Telegraph.WARN);
             Telegraph.circle(level, c, gapIn, 0, Telegraph.SAFE);
             Telegraph.circle(level, c, gapOut, 0, Telegraph.SAFE);
@@ -977,6 +988,12 @@ public final class DreadFightGoal extends Goal {
         sweepAngle += step;
         hold();
         Vec3 c = new Vec3(sweepAt.x, sweepGround, sweepAt.z);
+        if (t % 3 == 1) {
+            // The sweep area stays marked, with its safe gap, while the chain goes round.
+            Telegraph.circle(level, c, sweepR, 1.0, Telegraph.WARN);
+            Telegraph.circle(level, c, gapIn, 0, Telegraph.SAFE);
+            Telegraph.circle(level, c, gapOut, 0, Telegraph.SAFE);
+        }
         for (double r = 0.8; r <= sweepR; r += 0.5) {
             if (r > gapIn && r < gapOut) {
                 continue;
@@ -1067,9 +1084,9 @@ public final class DreadFightGoal extends Goal {
     }
 
     private void tickDropWarn(ServerLevel level) {
-        int warn = (int) n("drop_windup", 40);
+        int warn = warn(n("drop_windup", 50), n("drop_damage", 4));
         hold();
-        if (t % 3 == 0) {
+        if (t % 3 == 1) {
             for (BlockPos c : squares) {
                 square(level, c, half, floorY + 0.08, (double) t / warn, Telegraph.WARN);
             }
@@ -1198,6 +1215,7 @@ public final class DreadFightGoal extends Goal {
         phase = 3;
         phaseNow = 3;
         stat("phase3");
+        Telegraph.phase(level, boss);
         placePillars(level);
         attacksSincePulse = 1;
         lashes.clear();
@@ -1239,7 +1257,7 @@ public final class DreadFightGoal extends Goal {
                 for (int i = 0; i < 4; i++) {
                     level.sendParticles(ParticleTypes.END_ROD, c.x, c.y + 0.3 + i * 1.2, c.z, 1, 0.08, 0.3, 0.08, 0);
                 }
-                Telegraph.circle(level, c, r, 0, LIGHT);
+                Telegraph.circle(level, c, r, 0, Telegraph.SAFE);
             }
         }
         if (++sinceDark >= 20) {
@@ -1272,10 +1290,12 @@ public final class DreadFightGoal extends Goal {
     }
 
     private void tickPulseWarn(ServerLevel level) {
-        int warn = (int) n("pulse_windup", 44);
+        int warn = warn(n("pulse_windup", 55), n("pulse_damage", 9));
         double rh = n("ring_width", 2.0) / 2;
         hold();
-        if (t % 3 == 0) {
+        if (t % 3 == 1) {
+            // Everything within reach is hit except the green ring and the light pillars.
+            Telegraph.circle(level, pulseAt, n("pulse_radius", 20), (double) t / warn, Telegraph.WARN);
             Telegraph.circle(level, pulseAt, ring - rh, 0, Telegraph.SAFE);
             Telegraph.circle(level, pulseAt, ring + rh, 0, Telegraph.SAFE);
             for (Vec3 c : pillars) {

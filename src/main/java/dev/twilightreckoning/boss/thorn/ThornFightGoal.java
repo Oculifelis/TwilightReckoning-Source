@@ -121,6 +121,7 @@ public final class ThornFightGoal extends NewBossFightGoal<ThornEntity> {
                 beginWalls(level);
             } else if (!boss.flag(ThornEntity.F_DANCE) && healthFrac() <= n("dance_at", 0.25) && target != null && act == Act.GLIDE) {
                 boss.setFlag(ThornEntity.F_DANCE, true);
+                Telegraph.phase(level, boss);
                 beginDance();
             } else if (boss.flag(ThornEntity.F_DANCE) && act == Act.GLIDE && target != null && --danceCd <= 0) {
                 beginDance();
@@ -227,7 +228,7 @@ public final class ThornFightGoal extends NewBossFightGoal<ThornEntity> {
         if (target != null) {
             face(flatTo(boss.position(), target.position()));
         }
-        int warn = (int) (n("bramble_warn", 30) * pace());
+        int warn = warn(n("bramble_warn", 38) * pace(), n("bramble_damage", 6));
         double r = n("bramble_radius", 1.6);
         if (actT < warn && actT % 3 == 1) {
             BlockParticleOption sprout = new BlockParticleOption(ParticleTypes.BLOCK, thornLook());
@@ -265,7 +266,8 @@ public final class ThornFightGoal extends NewBossFightGoal<ThornEntity> {
         if (hazards.isEmpty()) {
             return;
         }
-        if (t % 10 == 0) {
+        // Every 6 ticks keeps the lingering patches one unbroken red warning, so they don't replay the tell sound.
+        if (t % 6 == 0) {
             BlockParticleOption sprout = new BlockParticleOption(ParticleTypes.BLOCK, thornLook());
             for (Hazard h : hazards) {
                 Telegraph.circle(level, h.c(), h.r(), 1.0, Telegraph.WARN);
@@ -324,7 +326,7 @@ public final class ThornFightGoal extends NewBossFightGoal<ThornEntity> {
 
     private void tickSlashMark(ServerLevel level) {
         face(laneDir);
-        int warn = (int) (n("slash_warn", 20) * pace());
+        int warn = warn(n("slash_warn", 26) * pace(), n("slash_damage", 8));
         if (actT % 3 == 1) {
             lane(level, laneA, laneB, laneHalf(), Telegraph.WARN);
         }
@@ -405,6 +407,7 @@ public final class ThornFightGoal extends NewBossFightGoal<ThornEntity> {
         act = Act.WALL_MARK;
         actT = 0;
         stat("walls_mark");
+        Telegraph.phase(level, boss);
     }
 
     private void tickWallMark(ServerLevel level) {
@@ -418,10 +421,10 @@ public final class ThornFightGoal extends NewBossFightGoal<ThornEntity> {
             double d1 = d0 + n("door_width", 2);
             double y = floorY();
             for (int s = -1; s <= 1; s += 2) {
-                Telegraph.line(level, new Vec3(h.x, y + 0.1, h.z), new Vec3(h.x + s * (d0 - 0.5), y + 0.1, h.z), Telegraph.RUNE);
-                Telegraph.line(level, new Vec3(h.x + s * (d1 - 0.5), y + 0.1, h.z), new Vec3(h.x + s * arm, y + 0.1, h.z), Telegraph.RUNE);
-                Telegraph.line(level, new Vec3(h.x, y + 0.1, h.z), new Vec3(h.x, y + 0.1, h.z + s * (d0 - 0.5)), Telegraph.RUNE);
-                Telegraph.line(level, new Vec3(h.x, y + 0.1, h.z + s * (d1 - 0.5)), new Vec3(h.x, y + 0.1, h.z + s * arm), Telegraph.RUNE);
+                Telegraph.line(level, new Vec3(h.x, y + 0.1, h.z), new Vec3(h.x + s * (d0 - 0.5), y + 0.1, h.z), Telegraph.WARN);
+                Telegraph.line(level, new Vec3(h.x + s * (d1 - 0.5), y + 0.1, h.z), new Vec3(h.x + s * arm, y + 0.1, h.z), Telegraph.WARN);
+                Telegraph.line(level, new Vec3(h.x, y + 0.1, h.z), new Vec3(h.x, y + 0.1, h.z + s * (d0 - 0.5)), Telegraph.WARN);
+                Telegraph.line(level, new Vec3(h.x, y + 0.1, h.z + s * (d1 - 0.5)), new Vec3(h.x, y + 0.1, h.z + s * arm), Telegraph.WARN);
             }
             BlockParticleOption sprout = new BlockParticleOption(ParticleTypes.BLOCK, wallBlock());
             for (int i = 0; i < wallPlan.size(); i += 3) {
@@ -462,7 +465,7 @@ public final class ThornFightGoal extends NewBossFightGoal<ThornEntity> {
 
     private void tickDance(ServerLevel level, LivingEntity target) {
         int lanes = (int) n("dance_lanes", 5);
-        int warn = (int) n("dance_warn", 24);
+        int warn = warn(n("dance_warn", 30), n("dance_damage", 7));
         int rest = (int) n("dance_rest", 8);
         if (laneA == null) {
             if (danceLane >= lanes || target == null) {

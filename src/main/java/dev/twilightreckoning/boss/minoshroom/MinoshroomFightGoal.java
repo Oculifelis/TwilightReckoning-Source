@@ -60,6 +60,8 @@ public final class MinoshroomFightGoal extends Goal {
     public MinoshroomFightGoal(Minoshroom boss) {
         this.boss = boss;
         broken = boss.entityTags().contains(MinoshroomRework.TAG_BROKEN);
+        // a reloaded fight already past half health does not replay the phase cue
+        phase2 = boss.getHealth() / boss.getMaxHealth() <= n("phase2_health", 0.5);
         // Active goals are not restored across saves. Clear the protection from a saved break.
         boss.removeTag(MinoshroomRework.TAG_UNTOUCHABLE);
         this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
@@ -67,6 +69,11 @@ public final class MinoshroomFightGoal extends Goal {
 
     private static double n(String key, double fallback) {
         return BossTuning.num(MinoshroomRework.NAME, key, fallback);
+    }
+
+    /** A wind-up after every speed scale, never shorter than the shared minimum for a hit of this size. */
+    private static int warn(double ticks, double damage) {
+        return Telegraph.windup(MinoshroomRework.NAME, ticks, damage);
     }
 
     private static void stat(String key) {
@@ -163,6 +170,7 @@ public final class MinoshroomFightGoal extends Goal {
         }
         if (!phase2 && healthFrac() <= n("phase2_health", 0.5)) {
             phase2 = true;
+            Telegraph.phase(level, boss);
             stat("phase2");
         }
         if (act == Act.NONE) {
@@ -249,7 +257,7 @@ public final class MinoshroomFightGoal extends Goal {
     // ---------------------------------------------------------------- axe combo
 
     private int comboWindup() {
-        return Math.max(6, (int) (n("combo_windup", 16) * (broken ? n("broken_windup", 0.6) : 1.0)));
+        return warn(n("combo_windup", 26) * (broken ? n("broken_windup", 0.6) : 1.0), n("combo_damage", 8));
     }
 
     private void tickCombo(ServerLevel level) {
@@ -309,7 +317,7 @@ public final class MinoshroomFightGoal extends Goal {
     }
 
     private void tickChargeWarn(ServerLevel level) {
-        int warn = (int) n("charge_windup", 30);
+        int warn = warn(n("charge_windup", 38), n("charge_damage", 12));
         boss.getNavigation().stop();
         boss.setDeltaMovement(0, boss.getDeltaMovement().y, 0);
         face(dir);
@@ -317,11 +325,8 @@ public final class MinoshroomFightGoal extends Goal {
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.RAVAGER_STEP, SoundSource.HOSTILE, 1.0f, 0.8f);
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIRT.defaultBlockState()), boss.getX(), groundY + 0.1, boss.getZ(), 8, 0.4, 0.1, 0.4, 0.1);
         }
-        if (t % 3 == 0) {
-            Vec3 side = new Vec3(-dir.z, 0, dir.x).scale(halfWidth());
-            Vec3 endPos = origin.add(dir.scale(chargeLength()));
-            Telegraph.line(level, origin.add(side).add(0, 0.1, 0), endPos.add(side).add(0, 0.1, 0), Telegraph.WARN);
-            Telegraph.line(level, origin.subtract(side).add(0, 0.1, 0), endPos.subtract(side).add(0, 0.1, 0), Telegraph.WARN);
+        if (t % 3 == 0 || t == 1) {
+            drawChargeLane(level);
         }
         if (t >= warn) {
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.0f, 1.2f);
@@ -331,8 +336,15 @@ public final class MinoshroomFightGoal extends Goal {
         }
     }
 
+    private void drawChargeLane(ServerLevel level) {
+        Telegraph.lane(level, origin.add(0, 0.1, 0), origin.add(dir.scale(chargeLength())).add(0, 0.1, 0), halfWidth(), Telegraph.WARN);
+    }
+
     private void tickCharge(ServerLevel level) {
         double speed = n("charge_speed", 0.9);
+        if (t % 3 == 0) {
+            drawChargeLane(level);
+        }
         face(dir);
         boss.setDeltaMovement(dir.x * speed, boss.getDeltaMovement().y, dir.z * speed);
         boss.hurtMarked = true;
@@ -379,7 +391,7 @@ public final class MinoshroomFightGoal extends Goal {
     // ---------------------------------------------------------------- phase 2: slam wave
 
     private void tickSlamWarn(ServerLevel level) {
-        int warn = (int) n("slam_windup", 30);
+        int warn = warn(n("slam_windup", 38), n("slam_damage", 9));
         double len = n("slam_length", 14);
         double hw = n("slam_width", 2.5) / 2;
         boss.getNavigation().stop();
@@ -388,13 +400,8 @@ public final class MinoshroomFightGoal extends Goal {
         if (t == 1) {
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 0.8f, 0.7f);
         }
-        if (t % 3 == 0) {
-            Vec3 side = new Vec3(-dir.z, 0, dir.x).scale(hw);
-            Vec3 start = new Vec3(origin.x, groundY + 0.1, origin.z);
-            Vec3 endPos = start.add(dir.scale(len));
-            Telegraph.line(level, start.add(side), endPos.add(side), Telegraph.WARN);
-            Telegraph.line(level, start.subtract(side), endPos.subtract(side), Telegraph.WARN);
-            Telegraph.line(level, endPos.add(side), endPos.subtract(side), Telegraph.WARN);
+        if (t % 3 == 0 || t == 1) {
+            drawSlamLane(level, 0, len, hw);
         }
         if (t >= warn) {
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.HOSTILE, 1.0f, 0.6f);
@@ -404,10 +411,19 @@ public final class MinoshroomFightGoal extends Goal {
         }
     }
 
+    private void drawSlamLane(ServerLevel level, double from, double len, double hw) {
+        Vec3 start = new Vec3(origin.x, groundY + 0.1, origin.z);
+        Telegraph.lane(level, start.add(dir.scale(from)), start.add(dir.scale(len)), hw, Telegraph.WARN);
+    }
+
     private void tickSlamWave(ServerLevel level) {
         double len = n("slam_length", 14);
         double hw = n("slam_width", 2.5) / 2;
         double prev = waveDone;
+        if (t % 3 == 0 && len - waveDone > 1.0) {
+            // the stretch the wave has not reached yet stays marked
+            drawSlamLane(level, waveDone, len, hw);
+        }
         waveDone = Math.min(len, waveDone + n("slam_wave_speed", 0.8));
         Vec3 front = new Vec3(origin.x, groundY, origin.z).add(dir.scale(waveDone));
         level.sendParticles(ParticleTypes.MYCELIUM, front.x, groundY + 0.2, front.z, 10, hw * 0.6, 0.1, hw * 0.6, 0.02);
@@ -434,14 +450,14 @@ public final class MinoshroomFightGoal extends Goal {
     // ---------------------------------------------------------------- phase 2: low sweep (jump it)
 
     private void tickSweepWarn(ServerLevel level) {
-        int warn = (int) n("sweep_windup", 25);
+        int warn = warn(n("sweep_windup", 32), n("sweep_damage", 8));
         double r = n("sweep_radius", 4.5);
         boss.getNavigation().stop();
         boss.setDeltaMovement(0, boss.getDeltaMovement().y, 0);
         if (t == 1) {
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.RAVAGER_ATTACK, SoundSource.HOSTILE, 1.0f, 0.6f);
         }
-        if (t % 2 == 0) {
+        if (t % 2 == 0 || t == 1) {
             Telegraph.circle(level, new Vec3(boss.getX(), groundY, boss.getZ()), r, (double) t / warn, Telegraph.WARN);
         }
         if (t >= warn) {
@@ -487,10 +503,8 @@ public final class MinoshroomFightGoal extends Goal {
         boss.setDeltaMovement(0, boss.getDeltaMovement().y, 0);
         if (t == 1) {
             boss.addTag(MinoshroomRework.TAG_UNTOUCHABLE);
+            Telegraph.phase(level, boss);
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 1.2f, 0.5f);
-        }
-        if (t % 4 == 0) {
-            Telegraph.circle(level, new Vec3(boss.getX(), groundY, boss.getZ()), 2.5, (double) t / total, Telegraph.RUNE);
         }
         if (t >= total) {
             ItemStack axe = boss.getMainHandItem();
@@ -515,15 +529,16 @@ public final class MinoshroomFightGoal extends Goal {
     }
 
     private void tickCry(ServerLevel level) {
-        int warn = (int) n("cry_ticks", 30);
+        // the war cry is the whirlwind's wind-up: its ring is the whirl's reach
+        int warn = warn(n("cry_ticks", 38), n("whirl_damage", 5));
         double r = n("whirl_radius", 2.5);
         boss.getNavigation().stop();
         boss.setDeltaMovement(0, boss.getDeltaMovement().y, 0);
         if (t == 1) {
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.5f, 0.8f);
         }
-        if (t % 2 == 0) {
-            Telegraph.circle(level, new Vec3(boss.getX(), groundY, boss.getZ()), r, (double) t / warn, Telegraph.RUNE);
+        if (t % 2 == 0 || t == 1) {
+            Telegraph.circle(level, new Vec3(boss.getX(), groundY, boss.getZ()), r, (double) t / warn, Telegraph.WARN);
         }
         if (t >= warn) {
             whirlHitAt.clear();

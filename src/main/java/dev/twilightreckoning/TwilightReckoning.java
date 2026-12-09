@@ -16,6 +16,8 @@ public final class TwilightReckoning {
     public TwilightReckoning(IEventBus modBus) {
         TRStructures.register(modBus);
         NeoForge.EVENT_BUS.register(BossReworks.class);
+        NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.Telegraph.class);
+        dev.twilightreckoning.boss.WarnDust.register(modBus);
         NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.hydra.HydraRework.class);
         NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.snowqueen.SnowQueenRework.class);
         dev.twilightreckoning.registry.TREntities.register(modBus);

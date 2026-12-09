@@ -102,6 +102,15 @@ public final class LichFightGoal extends Goal {
         return BossTuning.num(LichRework.NAME, key, fallback);
     }
 
+    /** A wind-up after every speed scale, never shorter than the shared minimum for a hit of this size. */
+    private static int warn(double ticks, double damage) {
+        return Telegraph.windup(LichRework.NAME, ticks, damage);
+    }
+
+    private static int warn(double ticks) {
+        return Telegraph.windup(LichRework.NAME, ticks);
+    }
+
     private static void stat(String key) {
         STATS.merge(key, 1, Integer::sum);
     }
@@ -210,6 +219,11 @@ public final class LichFightGoal extends Goal {
             } else {
                 choose(level, target);
             }
+        } else if ((act == Act.VOLLEY || act == Act.FLARES || act == Act.STORM) && wantPhase() > phase) {
+            // a phase starts on time even mid-attack, so the longer wind-ups never let a phase be skipped
+            act = Act.NONE;
+            beginShift(level, phase + 1);
+            return;
         } else {
             runAct(level, target);
         }
@@ -271,16 +285,13 @@ public final class LichFightGoal extends Goal {
         lich.addTag(LichRework.TAG_UNTOUCHABLE);
         lich.removeTag(LichRework.TAG_P2);
         lich.despawnClones();
+        Telegraph.phase(level, lich);
         level.playSound(null, lich.getX(), lich.getY(), lich.getZ(), TFSounds.SHIELD_ADD.get(), SoundSource.HOSTILE, 1.2f, 0.7f);
         stat("shift" + to);
     }
 
     private void tickShift(ServerLevel level) {
-        int total = (int) n("shift_ticks", 40);
         shift--;
-        if (shift % 2 == 0) {
-            Telegraph.circle(level, lich.position(), 2.5, 1.0 - (double) shift / total, Telegraph.RUNE);
-        }
         if (shift <= 0) {
             phase = nextPhase;
             lich.removeTag(LichRework.TAG_UNTOUCHABLE);
@@ -329,21 +340,23 @@ public final class LichFightGoal extends Goal {
     }
 
     private void runVolley(ServerLevel level, LivingEntity target) {
-        int windup = (int) n("volley_windup", 20);
+        int windup = warn(n("volley_windup", 26));
         int count = (int) n("volley_count", 3);
         if (t == 0) {
             fired = 0;
         }
-        if (t < windup) {
-            lich.setAttackCooldown(windup - t);
-            if (t % 2 == 0) {
-                Telegraph.line(level, lich.getEyePosition(), target.getEyePosition(), Telegraph.WARN);
-                if (phase == 2) {
-                    for (Lich c : lich.getAllClones()) {
-                        Telegraph.line(level, c.getEyePosition(), target.getEyePosition(), Telegraph.WARN);
-                    }
+        // the aim stays marked until the last bolt of the volley has left
+        if (t % 2 == 0 && fired < count) {
+            Telegraph.aim(level, lich.getEyePosition(), Telegraph.chest(target), Telegraph.WARN);
+            if (phase == 2) {
+                // clones copy the aim so the real caster cannot be picked out by its marks
+                for (Lich c : lich.getAllClones()) {
+                    Telegraph.aim(level, c.getEyePosition(), Telegraph.chest(target), Telegraph.WARN);
                 }
             }
+        }
+        if (t < windup) {
+            lich.setAttackCooldown(windup - t);
             return;
         }
         if ((t - windup) % 4 == 0 && fired < count) {
@@ -370,8 +383,8 @@ public final class LichFightGoal extends Goal {
         if (t == 0) {
             int count = (int) n(phase == SKULL ? "skull_flare_count" : "flare_count", phase == SKULL ? 3 : 5);
             double radius = n("flare_radius", 2.0);
-            int windup = (int) n("flare_windup", 30);
             float damage = (float) n("flare_damage", 6.0);
+            int windup = warn(n("flare_windup", 38), damage);
             List<Vec3> chosen = new ArrayList<>();
             Vec3 first = stand(level, target.getX(), target.getY(), target.getZ());
             if (first != null) {
@@ -387,6 +400,7 @@ public final class LichFightGoal extends Goal {
             }
             for (Vec3 p : chosen) {
                 strikes.add(new Strike(p, radius, damage, windup));
+                Telegraph.circle(level, p, radius, 0, Telegraph.WARN);
             }
             lich.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             stat("flare");
@@ -582,7 +596,7 @@ public final class LichFightGoal extends Goal {
 
     private void runStorm(ServerLevel level) {
         int pull = (int) n("storm_pull", 50);
-        int windup = (int) n("storm_windup", 40);
+        int windup = warn(n("storm_windup", 50), n("storm_damage", 8.0));
         int gap = (int) n("storm_gap", 15);
         int waves = (int) n("storm_waves", 3);
         double rIn = 2.0;
@@ -623,7 +637,7 @@ public final class LichFightGoal extends Goal {
                 for (int i = 0; i < 8; i++) {
                     if (marked[i]) {
                         Telegraph.sector(level, stormCenter, i * step, (i + 1) * step, rIn, rOut, Telegraph.WARN);
-                    } else if (local % 6 == 0) {
+                    } else {
                         Telegraph.sector(level, stormCenter, i * step, (i + 1) * step, rIn, rOut, Telegraph.SAFE);
                     }
                 }
@@ -679,14 +693,12 @@ public final class LichFightGoal extends Goal {
             riseY = lich.getY();
             strikes.clear();
             lich.despawnClones();
+            Telegraph.phase(level, lich);
             level.playSound(null, lich.getX(), lich.getY(), lich.getZ(), TFSounds.SHIELD_BREAK.get(), SoundSource.HOSTILE, 1.5f, 0.5f);
         }
         if (t < rise) {
             lich.snapTo(lich.getX(), riseY + hover * Mth.sin((float) (t / (double) rise * Math.PI / 2)), lich.getZ());
             lich.setDeltaMovement(Vec3.ZERO);
-            if (t % 2 == 0) {
-                Telegraph.circle(level, new Vec3(lich.getX(), riseY, lich.getZ()), 2.5, (double) t / rise, Telegraph.RUNE);
-            }
             return;
         }
         if (!spawnPhylactery(level)) {
