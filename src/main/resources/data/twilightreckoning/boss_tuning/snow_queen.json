@@ -1,5 +1,7 @@
 {
   "cooldown": 50,
+  "summon_ward": 1,
+  "summon_ward_max_ticks": 600,
   "expert_cooldown": 0.8,
   "hit_margin": 0.3,
   "fly_speed": 0.35,

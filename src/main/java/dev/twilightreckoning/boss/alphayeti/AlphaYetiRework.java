@@ -2,9 +2,15 @@ package dev.twilightreckoning.boss.alphayeti;
 
 import dev.twilightreckoning.TwilightReckoning;
 import dev.twilightreckoning.boss.BossRework;
+import dev.twilightreckoning.boss.BossTuning;
+import java.lang.reflect.Field;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
+import net.minecraft.world.phys.EntityHitResult;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import twilightforest.entity.ai.goal.YetiRampageGoal;
 import twilightforest.entity.ai.goal.YetiTiredGoal;
 import twilightforest.entity.boss.AlphaYeti;
@@ -19,6 +25,8 @@ public final class AlphaYetiRework implements BossRework<AlphaYeti> {
     public static final String NAME = "alpha_yeti";
     public static final String TAG_UNTOUCHABLE = "tr_untouchable";
     public static final String TAG_WHITEOUT = "tr_alpha_yeti_whiteout";
+    private static Field canRampage;
+    private static boolean canRampageMissing;
 
     @Override
     public Identifier target() {
@@ -40,5 +48,40 @@ public final class AlphaYetiRework implements BossRework<AlphaYeti> {
                 || g instanceof YetiRampageGoal || g instanceof YetiTiredGoal);
         boss.goalSelector.addGoal(1, new AlphaYetiFightGoal(boss));
         TwilightReckoning.LOG.info("Alpha Yeti fight rework applied");
+    }
+
+    /**
+     * Twilight Forest's Alpha Yeti shrugs off arrows and other projectiles until it has been hit once since its last rest
+     * (its "can rampage" flag). This fight has no TF rampage, so with projectiles_always_hurt on the flag is held up and
+     * projectiles always land.
+     */
+    static void openToProjectiles(AlphaYeti yeti) {
+        if (BossTuning.num(NAME, "projectiles_always_hurt", 1) <= 0 || canRampageMissing) {
+            return;
+        }
+        try {
+            if (canRampage == null) {
+                canRampage = AlphaYeti.class.getDeclaredField("canRampage");
+                canRampage.setAccessible(true);
+            }
+            canRampage.setBoolean(yeti, true);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            canRampageMissing = true;
+            TwilightReckoning.LOG.warn("Alpha Yeti projectile fix unavailable: {}", e.toString());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTick(EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof AlphaYeti yeti && !yeti.level().isClientSide()) {
+            openToProjectiles(yeti);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onImpact(ProjectileImpactEvent event) {
+        if (event.getRayTraceResult() instanceof EntityHitResult hit && hit.getEntity() instanceof AlphaYeti yeti && !yeti.level().isClientSide()) {
+            openToProjectiles(yeti);
+        }
     }
 }

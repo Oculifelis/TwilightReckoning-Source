@@ -45,7 +45,13 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import dev.twilightreckoning.boss.snowqueen.SnowQueenFightGoal;
+import dev.twilightreckoning.boss.snowqueen.SnowQueenRework;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import twilightforest.entity.boss.AlphaYeti;
 import twilightforest.entity.boss.Hydra;
+import twilightforest.entity.boss.HydraHeadContainer;
+import twilightforest.entity.boss.SnowQueen;
 import twilightforest.entity.boss.Lich;
 import twilightforest.entity.projectile.LichBolt;
 
@@ -102,7 +108,19 @@ public final class RealFightSelfTest {
     private int maxOurPhase;
     private final boolean[] landedInPhase = new boolean[5];
     private int tpInvisTicks;
-    private int summonHold;
+    private int redBeforeP3;
+    private int plainBeforeP3;
+    private boolean redInP3;
+    // Snow Queen only
+    private int wardHits;
+    private int wardLanded;
+    private int afterWardLanded;
+    // Alpha Yeti only
+    private AbstractArrow arrow;
+    private int arrowsFired;
+    private int arrowsLanded;
+    private boolean firstArrowLanded;
+    private int diedAt = -1;
     private int lastJumps;
     private int ownFade;
 
@@ -198,7 +216,7 @@ public final class RealFightSelfTest {
 
     private int limit() {
         return switch (name) {
-            case "hydra" -> 1400;
+            case "hydra" -> 2100;
             case "knight_phantom", "ur_ghast", "lich" -> 4800;
             default -> 3600;
         };
@@ -223,7 +241,11 @@ public final class RealFightSelfTest {
         java.util.Arrays.fill(landedInPhase, false);
         bolt = null;
         shieldBrokenAt = -1;
-        boltsAfterShield = deflected = maxOurPhase = tpInvisTicks = summonHold = lastJumps = ownFade = 0;
+        boltsAfterShield = deflected = maxOurPhase = tpInvisTicks = lastJumps = ownFade = 0;
+        redBeforeP3 = plainBeforeP3 = wardHits = wardLanded = afterWardLanded = arrowsFired = arrowsLanded = 0;
+        redInP3 = firstArrowLanded = false;
+        arrow = null;
+        diedAt = -1;
         boss = spawn(level);
         check(boss != null, "spawned_by_normal_path", boss == null ? "nothing appeared" : "at " + boss.blockPosition()
                 + " goals=" + boss.goalSelector.getAvailableGoals().stream().map(w -> w.getPriority() + ":" + w.getGoal().getClass().getSimpleName()).toList());
@@ -316,6 +338,9 @@ public final class RealFightSelfTest {
                 boss = next;
             } else {
                 log(name + " fight over: " + (boss.isDeadOrDying() ? "died" : "removed") + " after " + stageTick + " ticks");
+                if (boss.isDeadOrDying()) {
+                    diedAt = stageTick;
+                }
                 ended = true;
                 endedAt = stageTick;
                 return;
@@ -360,7 +385,10 @@ public final class RealFightSelfTest {
         if (boss instanceof Lich lich) {
             tickLich(level, lich);
         }
-        if (stageTick >= 20 && stageTick % 12 == 0 && !(boss instanceof Lich l && l.getShieldStrength() > 0) && !holdForSummons()) {
+        if (boss instanceof AlphaYeti yeti) {
+            tickArrow(level, yeti);
+        }
+        if (stageTick >= 20 && stageTick % 12 == 0 && !(boss instanceof Lich l && l.getShieldStrength() > 0)) {
             hit(level);
         }
         if (!reloaded && landed >= 2 && reloadAt < 0 && !untouch) {
@@ -390,17 +418,48 @@ public final class RealFightSelfTest {
         }
     }
 
-    /**
-     * The Snow Queen opens in TF's summon phase, where this mod's goal stands aside. Past 60% health the test
-     * stops hitting until that phase ends (at most 600 ticks), so the rework's own attacks are reached.
-     */
-    private boolean holdForSummons() {
-        if (boss instanceof twilightforest.entity.boss.SnowQueen q && q.getCurrentPhase() == twilightforest.entity.boss.SnowQueen.Phase.SUMMON
-                && q.getSummonsRemaining() > 0 && boss.getHealth() < boss.getMaxHealth() * 0.6f && summonHold < 600) {
-            summonHold++;
-            return true;
+    /** Counts real arrow damage on the Alpha Yeti. */
+    @SubscribeEvent
+    public void onDamaged(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) {
+        if (boss != null && e.getEntity() == boss && arrow != null && e.getSource().getDirectEntity() == arrow && e.getHealthDamage() > 0) {
+            arrowsLanded++;
+            if (arrowsFired == 1) {
+                firstArrowLanded = true;
+            }
+            log(name + " arrow " + arrowsFired + " landed for " + e.getHealthDamage() + " hp=" + boss.getHealth());
+            arrow.discard();
+            arrow = null;
         }
-        return false;
+    }
+
+    /**
+     * Fires a real player-owned arrow at the Alpha Yeti from 3 blocks off. The first one flies before any other hit,
+     * which is when Twilight Forest's yeti would shrug it off.
+     */
+    private void tickArrow(ServerLevel level, AlphaYeti yeti) {
+        if (arrow != null && (arrow.isRemoved() || arrow.tickCount > 30)) {
+            log(name + " arrow " + arrowsFired + " missed or was shrugged off");
+            arrow.discard();
+            arrow = null;
+        }
+        if (arrow != null || arrowsFired >= 6 || stageTick < 10 || (stageTick - 10) % 40 != 0) {
+            return;
+        }
+        Vec3 c = yeti.getBoundingBox().getCenter();
+        Vec3 from = c.add(3.5, 0.5, 0);
+        AbstractArrow a = (AbstractArrow) EntityType.ARROW.create(level, EntitySpawnReason.TRIGGERED);
+        if (a == null) {
+            return;
+        }
+        a.setOwner(player);
+        a.setPos(from.x, from.y, from.z);
+        Vec3 d = c.subtract(from);
+        a.shoot(d.x, d.y, d.z, 2.5f, 0f);
+        yeti.invulnerableTime = 0;
+        level.addFreshEntity(a);
+        arrow = a;
+        arrowsFired++;
+        log(name + " arrow " + arrowsFired + " fired, tired=" + yeti.isTired() + " hp=" + yeti.getHealth());
     }
 
     private void hit(ServerLevel level) {
@@ -409,13 +468,33 @@ public final class RealFightSelfTest {
         float amount = Math.max(4.0f, boss.getMaxHealth() * 0.04f);
         boss.invulnerableTime = 0;
         hits++;
+        boolean warded = boss.entityTags().contains(SnowQueenRework.TAG_WARD);
         if (boss instanceof Hydra h) {
-            h.body.hurtServer(level, level.damageSources().playerAttack(player), amount);
+            // A player goes for the heads; with no head up, the body.
+            Entity part = h.body;
+            for (HydraHeadContainer c : h.hc) {
+                if (!c.isDead() && c.headEntity != null) {
+                    part = c.headEntity;
+                    break;
+                }
+            }
+            player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, part.getBoundingBox().getCenter());
+            part.hurtServer(level, level.damageSources().playerAttack(player), amount);
         } else {
             boss.hurtServer(level, level.damageSources().playerAttack(player), amount);
         }
         if (boss instanceof Lich) {
             log("lich hit ourPhase=" + ourPhase() + " before=" + before + " after=" + boss.getHealth() + " tags=" + boss.entityTags());
+        }
+        if (boss instanceof SnowQueen) {
+            if (warded) {
+                wardHits++;
+                if (boss.getHealth() < before) {
+                    wardLanded++;
+                }
+            } else if (wardHits > 0 && boss.getHealth() < before) {
+                afterWardLanded++;
+            }
         }
         if (boss.getHealth() < before) {
             landed++;
@@ -499,7 +578,21 @@ public final class RealFightSelfTest {
     }
 
     private void tickLich(ServerLevel level, Lich lich) {
-        maxOurPhase = Math.max(maxOurPhase, ourPhase());
+        int op = ourPhase();
+        maxOurPhase = Math.max(maxOurPhase, op);
+        // Twilight Forest's phase 3 is what turns its boss bar red and starts the angry particles.
+        if (op >= 1 && op < 3 && lich.getShieldStrength() <= 0 && !lich.isDeadOrDying()) {
+            if (lich.getPhase() == 3) {
+                if (redBeforeP3++ < 5) {
+                    log("lich TF phase 3 (red bar) in our phase " + op);
+                }
+            } else {
+                plainBeforeP3++;
+            }
+        }
+        if (op == 3 && lich.getPhase() == 3) {
+            redInP3 = true;
+        }
         // The fight's own jump also fades the Lich for 12 ticks; only fades outside a jump count as TF teleports.
         int jumps = LichFightGoal.STATS.getOrDefault("jump", 0);
         if (jumps != lastJumps) {
@@ -583,6 +676,25 @@ public final class RealFightSelfTest {
             check(boss.isDeadOrDying() || boss.isRemoved(), "lich_killed", "hp=" + boss.getHealth());
             check(deflected == 0 && boltsAfterShield > 0, "lich_no_deflection_after_shield", "bolts=" + boltsAfterShield + " deflected=" + deflected);
             check(tpInvisTicks <= 10, "lich_no_tf_teleports", "teleport fade ticks=" + tpInvisTicks + " stats=" + LichFightGoal.STATS);
+            check(redBeforeP3 == 0 && plainBeforeP3 > 0, "lich_bar_not_red_before_phase_3", "red ticks=" + redBeforeP3 + " plain ticks=" + plainBeforeP3);
+            check(redInP3, "lich_bar_red_in_phase_3", "");
+        }
+        if ("hydra".equals(name)) {
+            check(dev.twilightreckoning.boss.hydra.HydraFightGoal.STATS.getOrDefault("stay_down", 0) > 0, "hydra_low_heads_stay_down",
+                    "stay_down=" + dev.twilightreckoning.boss.hydra.HydraFightGoal.STATS.getOrDefault("stay_down", 0));
+            check(diedAt > 0 && diedAt <= 1800, "hydra_killed_in_target", "died at " + diedAt + " (target 1800) stats=" + dev.twilightreckoning.boss.hydra.HydraFightGoal.STATS);
+        }
+        if ("snow_queen".equals(name)) {
+            int up = SnowQueenFightGoal.STATS.getOrDefault("ward_up", 0);
+            check(up > 0 && wardHits > 0 && wardLanded == 0, "snow_queen_summon_ward_blocks_hits",
+                    "ward_up=" + up + " hits in ward=" + wardHits + " landed in ward=" + wardLanded);
+            check(SnowQueenFightGoal.STATS.getOrDefault("ward_down", 0) > 0 && afterWardLanded > 0, "snow_queen_vulnerable_after_ward",
+                    "landed after ward=" + afterWardLanded);
+            int starts = SnowQueenFightGoal.STATS.entrySet().stream().filter(en -> en.getKey().startsWith("start_")).mapToInt(java.util.Map.Entry::getValue).sum();
+            check(starts > 0, "snow_queen_rework_attacks_seen", "stats=" + SnowQueenFightGoal.STATS);
+        }
+        if ("alpha_yeti".equals(name)) {
+            check(arrowsLanded > 0 && firstArrowLanded, "alpha_yeti_arrows_hurt", "fired=" + arrowsFired + " landed=" + arrowsLanded + " first landed=" + firstArrowLanded);
         }
     }
 

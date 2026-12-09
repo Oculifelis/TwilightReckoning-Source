@@ -2,6 +2,7 @@ package dev.twilightreckoning.boss.lich;
 
 import dev.twilightreckoning.TwilightReckoning;
 import dev.twilightreckoning.boss.BossRework;
+import dev.twilightreckoning.boss.BossTuning;
 import net.minecraft.resources.Identifier;
 import java.lang.reflect.Field;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
@@ -50,10 +51,17 @@ public final class LichRework implements BossRework<Lich> {
                 lich.setNoGravity(false);
                 lich.setTeleportInvisibility(0);
             }
-            holdTeleports(lich);
+            boolean beforeLast = !lich.entityTags().contains(TAG_SKULL)
+                    && lich.getHealth() > lich.getMaxHealth() * BossTuning.num(NAME, "p3_health", 0.33);
+            holdTeleports(lich, lookMinions(beforeLast));
             lich.goalSelector.addGoal(0, new LichFightGoal(lich));
         }
         TwilightReckoning.LOG.info("Lich fight rework applied (clone: {})", lich.isShadowClone());
+    }
+
+    /** Minion count to hold: 1 before this fight's phase 3 while hide_last_phase_look is on, else 0. */
+    public static int lookMinions(boolean beforeOurPhase3) {
+        return beforeOurPhase3 && BossTuning.num(NAME, "hide_last_phase_look", 1) > 0 ? 1 : 0;
     }
 
     private static final Field HITS_WITHOUT_TELEPORT = hitsField();
@@ -74,8 +82,17 @@ public final class LichRework implements BossRework<Lich> {
      * teleport on hit is pushed far below zero so the roll never passes. Called on join and every fight tick.
      */
     public static void holdTeleports(Lich lich) {
-        if (lich.getMinionsToSummon() != 0) {
-            lich.setMinionsToSummon(0);
+        holdTeleports(lich, 0);
+    }
+
+    /**
+     * Same as {@link #holdTeleports(Lich)}, with the minion count Twilight Forest reads for its phase. One minion "to
+     * come" keeps TF's phase at 2, so its red last-phase bar and angry particles stay off. No minion is ever summoned:
+     * the minion goals are removed, the deflect tag is emptied, and the teleport roll is held off either way.
+     */
+    public static void holdTeleports(Lich lich, int minions) {
+        if (lich.getMinionsToSummon() != minions) {
+            lich.setMinionsToSummon(minions);
         }
         if (HITS_WITHOUT_TELEPORT != null) {
             try {
