@@ -92,6 +92,11 @@ public final class BogBruteFightGoal extends NewBossFightGoal<BogBruteEntity> {
         }
     }
 
+    /** The belly burst is the only act that makes the Bog Brute untouchable. */
+    public boolean isBursting() {
+        return act == Act.BURST_MARK;
+    }
+
     private boolean torn(ServerLevel level) {
         return boss.flag(BogBruteEntity.F_TORN);
     }

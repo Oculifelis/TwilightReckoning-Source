@@ -61,6 +61,11 @@ public final class BogBruteEntity extends NewBossEntity {
     }
 
     @Override
+    protected boolean holdsUntouchable() {
+        return fight != null && fight.isBursting() && running(fight);
+    }
+
+    @Override
     protected void customServerAiStep(ServerLevel level) {
         if (!flag(F_TUNED)) {
             setFlag(F_TUNED, true);

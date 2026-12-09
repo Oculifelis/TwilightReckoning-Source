@@ -93,7 +93,8 @@ public final class AlphaYetiFightGoal extends Goal {
         whiteout = boss.entityTags().contains(AlphaYetiRework.TAG_WHITEOUT);
         // Active goals are not restored across saves. Clear the protection and the tired state from a saved fight.
         boss.removeTag(AlphaYetiRework.TAG_UNTOUCHABLE);
-        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
+        // No JUMP: Twilight Forest's FloatGoal holds it at priority 0 and would stop the fight in deep water.
+        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
     private static double n(String key, double fallback) {

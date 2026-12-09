@@ -1,0 +1,601 @@
+package dev.twilightreckoning.boss;
+
+import com.mojang.authlib.GameProfile;
+import dev.twilightreckoning.TwilightReckoning;
+import dev.twilightreckoning.boss.dread.DreadSpawner;
+import dev.twilightreckoning.boss.lich.LichFightGoal;
+import dev.twilightreckoning.boss.lich.LichRework;
+import dev.twilightreckoning.boss.newboss.NewBossEntity;
+import dev.twilightreckoning.boss.newboss.StructureBossSpawns;
+import java.io.PrintWriter;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.goal.WrappedGoal;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import twilightforest.entity.boss.Hydra;
+import twilightforest.entity.boss.Lich;
+import twilightforest.entity.projectile.LichBolt;
+
+/**
+ * Headless fight of every boss through its normal spawn path: Twilight Forest's own boss spawner (spawnMyBoss), the
+ * Final Castle spawner hook for the Dread, and the structure spawn for the new bosses. A player stand-in that can be
+ * hurt and targeted deals real player damage; for the Lich it breaks the shield with real player-owned Lich bolts.
+ * Checks per boss: the fight goal runs, hits land in every health third (so phase changes never leave it
+ * untouchable), and a forced untouchable tag is gone after a save and reload. Registered with TR_SELFTEST=real_fight
+ * (all bosses) or real_fight:naga,lich (a list). Logs "SELFTEST PASS/FAIL" lines and writes realfight.log.
+ */
+public final class RealFightSelfTest {
+    private static final String[] ALL = {"lich", "naga", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti",
+            "snow_queen", "dread", "keeper", "thorn", "bog_brute"};
+    private static final int R = 24;
+
+    private final List<String> bosses;
+    private int index = -1;
+    private int tick;
+    private int stageTick;
+    private boolean done;
+    private int passes;
+    private int fails;
+    private PrintWriter out;
+    private ServerPlayer player;
+    private BlockPos centre;
+    private int floorY;
+
+    // per-boss state
+    private String name;
+    private EntityType<?> type;
+    private Mob boss;
+    private int targetTicks;
+    private int runningTicks;
+    private boolean naturalTarget;
+    private final boolean[] band = new boolean[3];
+    private int hits;
+    private int landed;
+    private boolean reloaded;
+    private int reloadAt = -1;
+    private boolean guardChecked;
+    private int guardAt = -1;
+    private int guardTries;
+    private int untouchRun;
+    private int maxUntouchRun;
+    private boolean ended;
+    private int endedAt;
+    private int seenAlive;
+    // Lich only
+    private LichBolt bolt;
+    private int shieldBrokenAt = -1;
+    private int boltsAfterShield;
+    private int deflected;
+    private int maxOurPhase;
+    private final boolean[] landedInPhase = new boolean[5];
+    private int tpInvisTicks;
+    private int summonHold;
+    private int lastJumps;
+    private int ownFade;
+
+    public RealFightSelfTest(List<String> bosses) {
+        this.bosses = bosses;
+    }
+
+    /** "real_fight" runs every boss; "real_fight:lich,naga" runs the named ones. */
+    public static RealFightSelfTest of(String arg) {
+        int colon = arg.indexOf(':');
+        List<String> list = colon < 0 ? List.of(ALL) : List.of(arg.substring(colon + 1).split(","));
+        return new RealFightSelfTest(list);
+    }
+
+    private void log(String s) {
+        TwilightReckoning.LOG.info("REALFIGHT {}", s);
+        if (out != null) {
+            out.println("t=" + tick + " " + s);
+            out.flush();
+        }
+    }
+
+    private void check(boolean ok, String what, String detail) {
+        if (ok) {
+            passes++;
+        } else {
+            fails++;
+        }
+        TwilightReckoning.LOG.info("SELFTEST {} realfight {} {} {}", ok ? "PASS" : "FAIL", name, what, detail);
+        if (out != null) {
+            out.println("t=" + tick + " " + (ok ? "PASS " : "FAIL ") + name + " " + what + " " + detail);
+            out.flush();
+        }
+    }
+
+    @SubscribeEvent
+    public void onTick(ServerTickEvent.Post event) {
+        if (done) {
+            return;
+        }
+        MinecraftServer server = event.getServer();
+        ServerLevel level = server.getLevel(Level.OVERWORLD);
+        if (level == null) {
+            return;
+        }
+        tick++;
+        try {
+            run(server, level);
+        } catch (Exception e) {
+            fails++;
+            TwilightReckoning.LOG.error("SELFTEST FAIL realfight exception", e);
+            log("FAIL exception " + e);
+            finish(server);
+        }
+    }
+
+    private void run(MinecraftServer server, ServerLevel level) throws Exception {
+        if (tick < 60) {
+            return;
+        }
+        if (tick == 60) {
+            out = new PrintWriter(Files.newBufferedWriter(Path.of("realfight.log")));
+            server.setDifficulty(Difficulty.HARD, true);
+            centre = level.getRespawnData().pos();
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dz = -4; dz <= 4; dz++) {
+                    level.setChunkForced((centre.getX() >> 4) + dx, (centre.getZ() >> 4) + dz, true);
+                }
+            }
+            floorY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, centre.getX(), centre.getZ());
+            player = FakePlayerFactory.get(level, new GameProfile(UUID.nameUUIDFromBytes(new byte[] {31}), "trfight"));
+            // A FakePlayer starts invulnerable, and Mob.getTarget() drops invulnerable targets; a real player is not.
+            player.setInvulnerable(false);
+            player.getAbilities().invulnerable = false;
+            log("bosses=" + bosses);
+            nextBoss(server, level);
+            return;
+        }
+        stageTick++;
+        if (boss == null) {
+            nextBoss(server, level);
+            return;
+        }
+        tickBoss(level);
+        if (ended && stageTick - endedAt > 40 || stageTick > limit()) {
+            if (!ended) {
+                log(name + " time limit reached hp=" + boss.getHealth() + "/" + boss.getMaxHealth());
+            }
+            summarise();
+            nextBoss(server, level);
+        }
+    }
+
+    private int limit() {
+        return switch (name) {
+            case "hydra" -> 1400;
+            case "knight_phantom", "ur_ghast", "lich" -> 4800;
+            default -> 3600;
+        };
+    }
+
+    // ---------------------------------------------------------------- stages
+
+    private void nextBoss(MinecraftServer server, ServerLevel level) throws Exception {
+        clearArena(level);
+        index++;
+        if (index >= bosses.size()) {
+            finish(server);
+            return;
+        }
+        name = bosses.get(index);
+        stageTick = 0;
+        targetTicks = runningTicks = hits = landed = 0;
+        naturalTarget = reloaded = guardChecked = ended = false;
+        reloadAt = guardAt = -1;
+        guardTries = untouchRun = maxUntouchRun = endedAt = seenAlive = strayLogs = 0;
+        java.util.Arrays.fill(band, false);
+        java.util.Arrays.fill(landedInPhase, false);
+        bolt = null;
+        shieldBrokenAt = -1;
+        boltsAfterShield = deflected = maxOurPhase = tpInvisTicks = summonHold = lastJumps = ownFade = 0;
+        boss = spawn(level);
+        check(boss != null, "spawned_by_normal_path", boss == null ? "nothing appeared" : "at " + boss.blockPosition()
+                + " goals=" + boss.goalSelector.getAvailableGoals().stream().map(w -> w.getPriority() + ":" + w.getGoal().getClass().getSimpleName()).toList());
+        if (boss != null) {
+            type = boss.getType();
+        }
+    }
+
+    private Mob spawn(ServerLevel level) throws Exception {
+        BlockPos sp = new BlockPos(centre.getX(), floorY, centre.getZ());
+        switch (name) {
+            case "keeper", "thorn", "bog_brute" -> {
+                StructureBossSpawns.Entry entry = StructureBossSpawns.ENTRIES.stream().filter(e -> e.name().equals(name)).findFirst().orElseThrow();
+                Method m = StructureBossSpawns.class.getDeclaredMethod("spawn", ServerLevel.class, StructureBossSpawns.Entry.class, BoundingBox.class);
+                m.setAccessible(true);
+                return (Mob) m.invoke(null, level, entry, new BoundingBox(sp.getX() - 8, floorY - 2, sp.getZ() - 8, sp.getX() + 8, floorY + 6, sp.getZ() + 8));
+            }
+            case "dread" -> {
+                level.setBlockAndUpdate(sp, block("twilightforest:final_boss_boss_spawner").defaultBlockState());
+                int n = DreadSpawner.spawnNear(level, Vec3.atCenterOf(sp));
+                level.setBlockAndUpdate(sp, Blocks.AIR.defaultBlockState());
+                return n == 0 ? null : nearest(level, BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse("twilightreckoning:dread")));
+            }
+            default -> {
+                level.setBlockAndUpdate(sp, block("twilightforest:" + name + "_boss_spawner").defaultBlockState());
+                Object be = level.getBlockEntity(sp);
+                Method m = findMethod(be.getClass(), "spawnMyBoss");
+                m.setAccessible(true);
+                Object ok = m.invoke(be, level);
+                if (!level.getBlockState(sp).isAir()) {
+                    level.setBlockAndUpdate(sp, Blocks.AIR.defaultBlockState());
+                }
+                log(name + " spawnMyBoss returned " + ok);
+                return nearest(level, BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse("twilightforest:" + name)));
+            }
+        }
+    }
+
+    private static Block block(String id) {
+        return BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
+    }
+
+    private static Method findMethod(Class<?> c, String n) throws NoSuchMethodException {
+        for (Class<?> k = c; k != null; k = k.getSuperclass()) {
+            for (Method m : k.getDeclaredMethods()) {
+                if (m.getName().equals(n) && m.getParameterCount() == 1) {
+                    return m;
+                }
+            }
+        }
+        throw new NoSuchMethodException(n);
+    }
+
+    private Mob nearest(ServerLevel level, EntityType<?> t) {
+        Vec3 c = Vec3.atCenterOf(centre.atY(floorY));
+        return level.getEntitiesOfClass(Mob.class, new AABB(c, c).inflate(64), m -> m.getType() == t && m.isAlive()
+                        && !(m instanceof Lich l && l.isShadowClone()))
+                .stream().min(Comparator.comparingDouble(m -> m.distanceToSqr(c))).orElse(null);
+    }
+
+    private void clearArena(ServerLevel level) {
+        for (int dx = -R; dx <= R; dx++) {
+            for (int dz = -R; dz <= R; dz++) {
+                boolean wall = Math.max(Math.abs(dx), Math.abs(dz)) == R;
+                for (int dy = 1; dy <= 3; dy++) {
+                    level.setBlock(new BlockPos(centre.getX() + dx, floorY - dy, centre.getZ() + dz), Blocks.STONE.defaultBlockState(), 2);
+                }
+                for (int dy = 0; dy < 32; dy++) {
+                    BlockState s = wall && dy < 3 ? Blocks.STONE_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                    level.setBlock(new BlockPos(centre.getX() + dx, floorY + dy, centre.getZ() + dz), s, 2);
+                }
+            }
+        }
+        Vec3 c = Vec3.atCenterOf(centre.atY(floorY));
+        for (Entity e : level.getEntitiesOfClass(Entity.class, new AABB(c, c).inflate(80), e -> !(e instanceof Player))) {
+            e.discard();
+        }
+    }
+
+    // ---------------------------------------------------------------- one boss
+
+    private void tickBoss(ServerLevel level) throws Exception {
+        if (ended) {
+            return;
+        }
+        if (boss.isRemoved() || boss.isDeadOrDying()) {
+            Mob next = nearest(level, type);
+            if (next != null && "knight_phantom".equals(name)) {
+                log(name + " one down, next hp=" + next.getHealth());
+                boss = next;
+            } else {
+                log(name + " fight over: " + (boss.isDeadOrDying() ? "died" : "removed") + " after " + stageTick + " ticks");
+                ended = true;
+                endedAt = stageTick;
+                return;
+            }
+        }
+        Vec3 bp = boss.position();
+        double ang = stageTick * 0.01;
+        double px = Math.max(centre.getX() - R + 2, Math.min(centre.getX() + R - 2, bp.x + Math.cos(ang) * 6));
+        double pz = Math.max(centre.getZ() - R + 2, Math.min(centre.getZ() + R - 2, bp.z + Math.sin(ang) * 6));
+        player.snapTo(px, floorY, pz, 0, 0);
+        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, boss.getEyePosition());
+        player.setHealth(player.getMaxHealth());
+
+        // Target: retaliation on a real hit first (as for a real player), then set it like a nearby-player scan would.
+        LivingEntity target = boss.getTarget();
+        if (target == player && !naturalTarget && stageTick < 60) {
+            naturalTarget = true;
+            log(name + " took the player as target after being hit (tick " + stageTick + ")");
+        }
+        if (target != player && stageTick >= 40) {
+            boss.setTarget(player);
+        }
+        WrappedGoal fight = fightGoal(boss);
+        if (boss.getTarget() == player) {
+            targetTicks++;
+            if (fight != null && fight.isRunning()) {
+                runningTicks++;
+            }
+        }
+        boolean untouch = boss.entityTags().contains(LichRework.TAG_UNTOUCHABLE);
+        untouchRun = untouch ? untouchRun + 1 : 0;
+        maxUntouchRun = Math.max(maxUntouchRun, untouchRun);
+        if (untouchRun > 40 && untouchRun % 20 == 0) {
+            hitCrystals(level);
+        }
+        if (stageTick % 50 == 0) {
+            log(String.format("%s state hp=%.1f/%.0f target=%s goal=%s running=%s untouch=%s pos=%.1f,%.1f,%.1f%s", name, boss.getHealth(), boss.getMaxHealth(),
+                    boss.getTarget() == player ? "player" : String.valueOf(boss.getTarget()), fight == null ? "none" : fight.getGoal().getClass().getSimpleName(),
+                    fight != null && fight.isRunning(), untouch, bp.x, bp.y, bp.z, boss instanceof Lich l ? lichState(l)
+                    : boss instanceof twilightforest.entity.boss.SnowQueen q ? " tfPhase=" + q.getCurrentPhase() + " summonsLeft=" + q.getSummonsRemaining() : ""));
+        }
+        if (boss instanceof Lich lich) {
+            tickLich(level, lich);
+        }
+        if (stageTick >= 20 && stageTick % 12 == 0 && !(boss instanceof Lich l && l.getShieldStrength() > 0) && !holdForSummons()) {
+            hit(level);
+        }
+        if (!reloaded && landed >= 2 && reloadAt < 0 && !untouch) {
+            reload(level);
+        }
+        if (reloaded && reloadAt >= 0 && stageTick - reloadAt == 3) {
+            check(!boss.entityTags().contains(LichRework.TAG_UNTOUCHABLE), "untouchable_cleared_on_reload", "tags=" + boss.entityTags());
+            WrappedGoal g = fightGoal(boss);
+            check(g != null, "fight_goal_back_after_reload", "");
+        }
+        if (reloaded && reloadAt >= 0 && stageTick - reloadAt == 60) {
+            check(landed > landedAtReload, "damageable_after_reload", "landed since reload=" + (landed - landedAtReload));
+        }
+        if (boss instanceof NewBossEntity && reloaded && !guardChecked && stageTick - reloadAt > 80) {
+            guardCheck();
+        }
+    }
+
+    private int landedAtReload;
+    private int strayLogs;
+
+    @SubscribeEvent
+    public void onIncoming(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) {
+        if (boss != null && e.getEntity() == boss && e.getSource().getEntity() != player && strayLogs++ < 40) {
+            log(name + " hurt by " + e.getSource().getMsgId() + " from " + e.getSource().getEntity() + " amount=" + e.getAmount()
+                    + " at " + boss.blockPosition() + " block=" + boss.level().getBlockState(boss.blockPosition()));
+        }
+    }
+
+    /**
+     * The Snow Queen opens in TF's summon phase, where this mod's goal stands aside. Past 60% health the test
+     * stops hitting until that phase ends (at most 600 ticks), so the rework's own attacks are reached.
+     */
+    private boolean holdForSummons() {
+        if (boss instanceof twilightforest.entity.boss.SnowQueen q && q.getCurrentPhase() == twilightforest.entity.boss.SnowQueen.Phase.SUMMON
+                && q.getSummonsRemaining() > 0 && boss.getHealth() < boss.getMaxHealth() * 0.6f && summonHold < 600) {
+            summonHold++;
+            return true;
+        }
+        return false;
+    }
+
+    private void hit(ServerLevel level) {
+        float before = boss.getHealth();
+        float frac = before / boss.getMaxHealth();
+        float amount = Math.max(4.0f, boss.getMaxHealth() * 0.04f);
+        boss.invulnerableTime = 0;
+        hits++;
+        if (boss instanceof Hydra h) {
+            h.body.hurtServer(level, level.damageSources().playerAttack(player), amount);
+        } else {
+            boss.hurtServer(level, level.damageSources().playerAttack(player), amount);
+        }
+        if (boss instanceof Lich) {
+            log("lich hit ourPhase=" + ourPhase() + " before=" + before + " after=" + boss.getHealth() + " tags=" + boss.entityTags());
+        }
+        if (boss.getHealth() < before) {
+            landed++;
+            band[frac > 0.66f ? 0 : frac > 0.33f ? 1 : 2] = true;
+            if (boss instanceof Lich) {
+                int p = ourPhase();
+                if (p >= 0 && p < landedInPhase.length) {
+                    landedInPhase[p] = true;
+                }
+            }
+        }
+    }
+
+    private void hitCrystals(ServerLevel level) {
+        Vec3 c = boss.position();
+        for (EndCrystal crystal : level.getEntitiesOfClass(EndCrystal.class, new AABB(c, c).inflate(48))) {
+            log(name + " untouchable for " + untouchRun + " ticks, player hits crystal at " + crystal.blockPosition() + " tags=" + crystal.entityTags());
+            crystal.hurtServer(level, level.damageSources().playerAttack(player), 6.0f);
+        }
+    }
+
+    /** Save the boss (with the untouchable tag forced on where the boss uses it), drop it, and load it back the way a chunk load does. */
+    private void reload(ServerLevel level) {
+        // The Hydra never uses the untouchable tag, so it is reloaded as it stands.
+        if (!"hydra".equals(name)) {
+            boss.addTag(LichRework.TAG_UNTOUCHABLE);
+        }
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        boolean saved = boss.save(output);
+        CompoundTag tag = output.buildResult();
+        boss.discard();
+        Entity loaded = EntityType.create(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag), level, EntitySpawnReason.LOAD).orElse(null);
+        boolean added = loaded != null && level.addFreshEntity(loaded);
+        check(saved && added && loaded instanceof Mob, "reloaded", "saved=" + saved + " added=" + added);
+        reloaded = true;
+        reloadAt = stageTick;
+        landedAtReload = landed;
+        if (loaded instanceof Mob m) {
+            boss = m;
+        }
+    }
+
+    /** New bosses drop the untouchable tag by themselves whenever their fight is not in a move that holds it. */
+    private void guardCheck() {
+        if (guardAt < 0) {
+            boss.addTag(LichRework.TAG_UNTOUCHABLE);
+            guardAt = stageTick;
+            guardTries++;
+            return;
+        }
+        if (stageTick - guardAt < 3) {
+            return;
+        }
+        boolean cleared = !boss.entityTags().contains(LichRework.TAG_UNTOUCHABLE);
+        if (cleared || guardTries >= 5) {
+            check(cleared, "stray_untouchable_tag_dropped", "tries=" + guardTries);
+            guardChecked = true;
+        }
+        guardAt = -1;
+    }
+
+    // ---------------------------------------------------------------- Lich
+
+    private String lichState(Lich l) {
+        return " ourPhase=" + ourPhase() + " tfPhase=" + l.getPhase() + " shield=" + l.getShieldStrength() + " minions=" + l.getMinionsToSummon()
+                + " tpInvis=" + l.getTeleportInvisibility() + " stats=" + LichFightGoal.STATS;
+    }
+
+    private int ourPhase() {
+        WrappedGoal g = fightGoal(boss);
+        if (g == null) {
+            return -1;
+        }
+        try {
+            Field f = LichFightGoal.class.getDeclaredField("phase");
+            f.setAccessible(true);
+            return f.getInt(g.getGoal());
+        } catch (ReflectiveOperationException e) {
+            return -1;
+        }
+    }
+
+    private void tickLich(ServerLevel level, Lich lich) {
+        maxOurPhase = Math.max(maxOurPhase, ourPhase());
+        // The fight's own jump also fades the Lich for 12 ticks; only fades outside a jump count as TF teleports.
+        int jumps = LichFightGoal.STATS.getOrDefault("jump", 0);
+        if (jumps != lastJumps) {
+            lastJumps = jumps;
+            ownFade = 13;
+        }
+        if (ownFade > 0) {
+            ownFade--;
+        } else if (lich.getTeleportInvisibility() > 0) {
+            tpInvisTicks++;
+            log(String.format("lich teleport fade %d at %.1f,%.1f,%.1f home=%s target=%s stats=%s", lich.getTeleportInvisibility(), lich.getX(), lich.getY(), lich.getZ(),
+                    lich.getRestrictionPoint() == null ? null : lich.getRestrictionPoint().pos(), lich.getTarget(), LichFightGoal.STATS));
+        }
+        if (shieldBrokenAt < 0 && lich.getShieldStrength() <= 0) {
+            shieldBrokenAt = stageTick;
+            log("lich shield broken by player bolts at " + stageTick);
+        }
+        if (bolt != null) {
+            if (bolt.getOwner() instanceof Lich) {
+                if (shieldBrokenAt >= 0) {
+                    deflected++;
+                    log("lich bolt deflected back after the shield (tfPhase=" + lich.getPhase() + ")");
+                }
+                bolt.discard();
+                bolt = null;
+            } else if (bolt.isRemoved() || bolt.tickCount > 40) {
+                bolt.discard();
+                bolt = null;
+            }
+        }
+        boolean shielded = lich.getShieldStrength() > 0;
+        if (bolt == null && stageTick > 30 && (shielded ? stageTick % 15 == 0 : stageTick % 50 == 0)) {
+            Vec3 eye = lich.getEyePosition();
+            Vec3 from = eye.add(3, 0, 0);
+            bolt = new LichBolt(level, player);
+            bolt.setPos(from.x, from.y, from.z);
+            Vec3 d = eye.subtract(from);
+            bolt.shoot(d.x, d.y, d.z, 0.8f, 0f);
+            level.addFreshEntity(bolt);
+            if (!shielded) {
+                boltsAfterShield++;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- results
+
+    private static WrappedGoal fightGoal(Mob m) {
+        for (WrappedGoal w : m.goalSelector.getAvailableGoals()) {
+            Class<?> c = w.getGoal().getClass();
+            if (c.getName().startsWith("dev.twilightreckoning.") && c.getSimpleName().endsWith("FightGoal")) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    private void summarise() {
+        if (boss == null) {
+            return;
+        }
+        log(name + " summary: targetTicks=" + targetTicks + " goalRunning=" + runningTicks + " naturalTarget=" + naturalTarget + " hits=" + hits
+                + " landed=" + landed + " bands=" + band[0] + "/" + band[1] + "/" + band[2] + " maxUntouchRun=" + maxUntouchRun
+                + " hp=" + boss.getHealth() + "/" + boss.getMaxHealth());
+        boolean lich = "lich".equals(name);
+        double share = targetTicks == 0 ? 0 : (double) runningTicks / targetTicks;
+        check(runningTicks > 0 && (!lich || share > 0.9), "fight_goal_runs", String.format("running %d of %d targeted ticks (%.0f%%)", runningTicks, targetTicks, share * 100));
+        check(landed > 0, "player_damage_lands", "landed " + landed + " of " + hits);
+        if (!"hydra".equals(name) && !"knight_phantom".equals(name)) {
+            check(band[0] && band[1] && band[2], "damageable_in_every_health_third", "bands=" + band[0] + "/" + band[1] + "/" + band[2]);
+        }
+        check(maxUntouchRun <= 600, "never_stuck_untouchable", "longest untouchable run " + maxUntouchRun + " ticks");
+        check(reloaded, "reload_done", "");
+        if (lich) {
+            check(shieldBrokenAt >= 0, "lich_shield_broken_by_player_bolts", "at " + shieldBrokenAt);
+            check(maxOurPhase >= 3, "lich_reaches_phase_3", "max phase " + maxOurPhase);
+            // The skull is unhurtable by design while its phylactery stands; the player ends it by breaking the phylactery.
+            boolean skullEnded = LichFightGoal.STATS.getOrDefault("phylactery_broken", 0) > 0;
+            check(landedInPhase[1] && landedInPhase[2] && landedInPhase[3] && skullEnded, "lich_damageable_in_each_phase",
+                    "p1=" + landedInPhase[1] + " p2=" + landedInPhase[2] + " p3=" + landedInPhase[3] + " skullEndedByPhylactery=" + skullEnded);
+            check(boss.isDeadOrDying() || boss.isRemoved(), "lich_killed", "hp=" + boss.getHealth());
+            check(deflected == 0 && boltsAfterShield > 0, "lich_no_deflection_after_shield", "bolts=" + boltsAfterShield + " deflected=" + deflected);
+            check(tpInvisTicks <= 10, "lich_no_tf_teleports", "teleport fade ticks=" + tpInvisTicks + " stats=" + LichFightGoal.STATS);
+        }
+    }
+
+    private void finish(MinecraftServer server) {
+        if (done) {
+            return;
+        }
+        done = true;
+        TwilightReckoning.LOG.info("REALFIGHT DONE passes={} fails={}", passes, fails);
+        if (out != null) {
+            out.println("DONE passes=" + passes + " fails=" + fails);
+            out.close();
+        }
+        server.halt(false);
+    }
+}

@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import dev.twilightreckoning.boss.AnimClock;
+import dev.twilightreckoning.boss.lich.LichRework;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -17,6 +18,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -159,6 +161,20 @@ public abstract class NewBossEntity extends Monster {
         super.customServerAiStep(level);
         home();
         bossBar.setProgress(getHealth() / getMaxHealth());
+        if (entityTags().contains(LichRework.TAG_UNTOUCHABLE) && !holdsUntouchable()) {
+            // Left over from an act that never finished (the goal was stopped, or the world reloaded mid-act).
+            removeTag(LichRework.TAG_UNTOUCHABLE);
+        }
+    }
+
+    /** True while the running fight goal is in an act that makes the boss untouchable. Anything else clears the tag. */
+    protected boolean holdsUntouchable() {
+        return false;
+    }
+
+    /** True if the goal is currently running in this boss's goal selector. */
+    protected boolean running(@Nullable Goal goal) {
+        return goal != null && goalSelector.getAvailableGoals().stream().anyMatch(w -> w.getGoal() == goal && w.isRunning());
     }
 
     @Override
@@ -224,6 +240,8 @@ public abstract class NewBossEntity extends Monster {
             home = new Vec3(in.getDoubleOr("tr_home_x", getX()), y, in.getDoubleOr("tr_home_z", getZ()));
         }
         flags = in.getIntOr("tr_flags", 0);
+        // Acts do not survive a reload, so neither does the untouchable tag an act set.
+        removeTag(LichRework.TAG_UNTOUCHABLE);
         changed.clear();
         in.read("tr_changed", Changed.CODEC.listOf()).ifPresent(changed::addAll);
         if (hasCustomName()) {

@@ -2,7 +2,6 @@ package dev.twilightreckoning;
 
 import com.mojang.logging.LogUtils;
 import dev.twilightreckoning.boss.BossReworks;
-import dev.twilightreckoning.boss.lich.LichSelfTest;
 import dev.twilightreckoning.registry.TRStructures;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.bus.api.IEventBus;
@@ -43,7 +42,7 @@ public final class TwilightReckoning {
             } else if (dev.twilightreckoning.boss.newboss.NewBossSelfTests.register(System.getProperty("twilightreckoning.selftest"))) {
                 LOG.info("New boss self-test registered");
             } else {
-                NeoForge.EVENT_BUS.register(LichSelfTest.class);
+                NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.RealFightSelfTest.of("real_fight:lich"));
             }
         }
         dev.twilightreckoning.compat.FundamentumBags.register();
