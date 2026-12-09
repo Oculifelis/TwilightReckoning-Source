@@ -75,6 +75,8 @@ public final class SnowQueenFightGoal extends Goal {
 
     private static final String MIRROR_SAVE = "tr_snow_queen_mirrors";
     private static final int FROST = 0xE8F6FF;
+    /** Glint on the real Queen's cracked crown: gold, so red stays the colour of a coming hit. */
+    private static final int CROWN = 0xFFD54A;
 
     private enum Act { NONE, BEAM, MIRRORS, BLIZZARD_WARN, BLIZZARD, PRISON_CLOSE, PRISON, EXPOSED, RECOVER }
 
@@ -270,6 +272,15 @@ public final class SnowQueenFightGoal extends Goal {
         return boss.getHealth() / boss.getMaxHealth();
     }
 
+    /** Wind-up in ticks, never below the shared minimum (longer still for big hits). */
+    private static int windup(double ticks, double damage) {
+        return Telegraph.windup(SnowQueenRework.NAME, ticks, damage);
+    }
+
+    private static int beamWarn() {
+        return windup(n("beam_windup", 38), n("beam_damage", 6));
+    }
+
     private double margin() {
         return n("hit_margin", 0.3);
     }
@@ -382,15 +393,9 @@ public final class SnowQueenFightGoal extends Goal {
         level.sendParticles(new DustParticleOptions(color, size), x, y, z, 1, 0, 0, 0, 0);
     }
 
-    /** Outline of a strip of floor: both long edges and the far end. The outline is the hit area. */
+    /** Outline of a strip of floor with a centre stripe. The outline is the hit area. */
     private static void strip(ServerLevel level, Vec3 a, Vec3 dir, double length, double half, int color) {
-        Vec3 side = new Vec3(-dir.z, 0, dir.x).scale(half);
-        Vec3 b = a.add(dir.scale(length));
-        Vec3 lift = new Vec3(0, 0.08, 0);
-        Telegraph.line(level, a.add(side).add(lift), b.add(side).add(lift), color);
-        Telegraph.line(level, a.subtract(side).add(lift), b.subtract(side).add(lift), color);
-        Telegraph.line(level, b.add(side).add(lift), b.subtract(side).add(lift), color);
-        Telegraph.line(level, a.add(side).add(lift), a.subtract(side).add(lift), color);
+        Telegraph.lane(level, a, a.add(dir.scale(length)), half, color);
     }
 
     // ---------------------------------------------------------------- tick
@@ -405,11 +410,13 @@ public final class SnowQueenFightGoal extends Goal {
             phase2 = true;
             forceMirrors = true;
             stat("phase2");
+            Telegraph.phase(level, boss);
         }
         if (!phase3 && healthFrac() <= n("phase3_health", 0.33)) {
             phase3 = true;
             forceBlizzard = true;
             stat("phase3");
+            Telegraph.phase(level, boss);
         }
         tickBeams(level);
         tickDecoys(level, target);
@@ -464,6 +471,7 @@ public final class SnowQueenFightGoal extends Goal {
             prisonMode = true;
             boss.addTag(SnowQueenRework.TAG_PRISON);
             stat("expert_start");
+            Telegraph.phase(level, boss);
             startPrison(level, target);
             return;
         }
@@ -539,7 +547,7 @@ public final class SnowQueenFightGoal extends Goal {
         Vec3 start = new Vec3(owner.getX(), floor, owner.getZ());
         Vec3 dir = flat(target.position().subtract(owner.position()));
         double length = Math.max(n("beam_length", 16), start.distanceTo(new Vec3(target.getX(), floor, target.getZ())) + 4);
-        Beam b = new Beam(owner, start, dir, length, n("beam_half_width", 0.75), (int) warn, (int) n("beam_sweep", 16), damage, key);
+        Beam b = new Beam(owner, start, dir, length, n("beam_half_width", 0.75), windup(warn, damage), (int) n("beam_sweep", 16), damage, key);
         beams.add(b);
         lineStart = start;
         lineDir = dir;
@@ -560,16 +568,16 @@ public final class SnowQueenFightGoal extends Goal {
         face(boss, target.position());
         if (t == 1) {
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.2f, 0.6f);
-            addBeam(level, boss, target, n("beam_windup", 30), n("beam_damage", 6), "beam_hit");
+            addBeam(level, boss, target, beamWarn(), n("beam_damage", 6), "beam_hit");
             // Decoys copy her pose: each marks and fires its own beam a moment later.
             int k = 0;
             for (Image i : decoys) {
                 k++;
-                addBeam(level, i.body, target, n("beam_windup", 30) + k * n("decoy_beam_stagger", 6), n("decoy_beam_damage", 5), "decoy_beam_hit");
+                addBeam(level, i.body, target, beamWarn() + k * n("decoy_beam_stagger", 6), n("decoy_beam_damage", 5), "decoy_beam_hit");
             }
             beamsLeft--;
         }
-        int warn = (int) n("beam_windup", 30);
+        int warn = beamWarn();
         int sweep = (int) n("beam_sweep", 16);
         if (t >= warn + sweep + 4) {
             if (beamsLeft > 0) {
@@ -608,6 +616,10 @@ public final class SnowQueenFightGoal extends Goal {
             face(b.owner, b.start.add(b.dir.scale(b.length)));
             double prog = Math.min(1.0, (double) s / b.sweep);
             Vec3 tip = b.start.add(b.dir.scale(b.length * prog));
+            if (s % 2 == 0 && prog < 1.0) {
+                // the part the beam has not reached yet stays marked
+                strip(level, tip, b.dir, b.length * (1.0 - prog), b.half, Telegraph.WARN);
+            }
             Vec3 eye = b.owner.position().add(0, 1.6, 0);
             Vec3 d = tip.subtract(eye);
             for (int i = 1; i <= 6; i++) {
@@ -788,7 +800,7 @@ public final class SnowQueenFightGoal extends Goal {
 
     private void tickMirrors(ServerLevel level, LivingEntity target) {
         hold();
-        int warn = (int) n("mirror_windup", 24);
+        int warn = (int) n("mirror_windup", 30);
         if (target == null) {
             begin(Act.RECOVER);
             return;
@@ -809,7 +821,9 @@ public final class SnowQueenFightGoal extends Goal {
         }
         if (t % 3 == 0) {
             for (BlockPos p : pendingMirrors) {
-                Telegraph.circle(level, new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5), 0.7, (double) t / warn, Telegraph.RUNE);
+                Vec3 at = new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+                Telegraph.circle(level, at, 0.7, (double) t / warn, Telegraph.RUNE);
+                Telegraph.line(level, at.add(0, 0.2, 0), at.add(0, n("mirror_height", 2), 0), Telegraph.RUNE);
             }
         }
         if (t < warn) {
@@ -926,7 +940,7 @@ public final class SnowQueenFightGoal extends Goal {
 
     private void tickBlizzardWarn(ServerLevel level) {
         hold();
-        int warn = (int) n("blizzard_windup", 50);
+        int warn = windup(n("blizzard_windup", 62), n("blizzard_damage", 4));
         double radius = n("blizzard_radius", 16);
         double half = n("lane_width", 3.0) / 2.0;
         if (t == 1) {
@@ -966,15 +980,7 @@ public final class SnowQueenFightGoal extends Goal {
         Vec3 side = new Vec3(-stormDir.z, 0, stormDir.x);
         if (t % 3 == 0) {
             Telegraph.circle(level, stormCentre, radius, (double) t / warn, Telegraph.WARN);
-            for (double o : laneOffsets) {
-                for (int s = -1; s <= 1; s += 2) {
-                    double edge = o + s * half;
-                    double chord = Math.sqrt(Math.max(0, radius * radius - edge * edge));
-                    Vec3 a = stormCentre.add(side.scale(edge)).add(stormDir.scale(-chord)).add(0, 0.08, 0);
-                    Vec3 b = stormCentre.add(side.scale(edge)).add(stormDir.scale(chord)).add(0, 0.08, 0);
-                    Telegraph.line(level, a, b, Telegraph.SAFE);
-                }
-            }
+            markLanes(level, side, radius, half);
             // Storm area: scattered red frost wherever the blizzard will hit.
             for (int k = 0; k < 24; k++) {
                 double a = level.getRandom().nextDouble() * Math.PI * 2;
@@ -983,7 +989,8 @@ public final class SnowQueenFightGoal extends Goal {
                 double z = stormCentre.z + Math.sin(a) * r;
                 double off = (x - stormCentre.x) * side.x + (z - stormCentre.z) * side.z;
                 if (laneOffsets.stream().noneMatch(o -> Math.abs(off - o) <= half)) {
-                    dust(level, x, stormCentre.y + 0.08, z, Telegraph.WARN, 0.7f);
+                    Vec3 f = new Vec3(x, stormCentre.y, z);
+                    Telegraph.line(level, f, f.add(stormDir.scale(0.5)), Telegraph.WARN);
                 }
             }
         }
@@ -991,6 +998,16 @@ public final class SnowQueenFightGoal extends Goal {
         if (t >= warn) {
             pulse = 0;
             begin(Act.BLIZZARD);
+        }
+    }
+
+    /** Both edges of every calm lane in green, plus a green centre stripe. */
+    private void markLanes(ServerLevel level, Vec3 side, double radius, double half) {
+        for (double o : laneOffsets) {
+            double chord = Math.sqrt(Math.max(0, radius * radius - o * o));
+            Vec3 a = stormCentre.add(side.scale(o)).add(stormDir.scale(-chord));
+            Vec3 b = stormCentre.add(side.scale(o)).add(stormDir.scale(chord));
+            Telegraph.lane(level, a, b, half, Telegraph.SAFE);
         }
     }
 
@@ -1027,6 +1044,10 @@ public final class SnowQueenFightGoal extends Goal {
         Vec3 side = new Vec3(-stormDir.z, 0, stormDir.x);
         double half = n("lane_width", 3.0) / 2.0;
         tickLaneSnow(level, side, radius);
+        if (t % 3 == 0) {
+            Telegraph.circle(level, stormCentre, radius, 1.0, Telegraph.WARN);
+            markLanes(level, side, radius, half);
+        }
         if (t % 2 == 0) {
             for (int k = 0; k < 30; k++) {
                 double a = level.getRandom().nextDouble() * Math.PI * 2;
@@ -1215,8 +1236,8 @@ public final class SnowQueenFightGoal extends Goal {
         }
         double y = boss.getY() + boss.getBbHeight() + 0.1;
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState()), boss.getX(), y, boss.getZ(), 2, 0.12, 0.05, 0.12, 0.0);
-        dust(level, boss.getX() + 0.15, y, boss.getZ(), Telegraph.WARN, 0.5f);
-        dust(level, boss.getX() - 0.1, y + 0.1, boss.getZ() + 0.1, Telegraph.WARN, 0.5f);
+        dust(level, boss.getX() + 0.15, y, boss.getZ(), CROWN, 0.6f);
+        dust(level, boss.getX() - 0.1, y + 0.1, boss.getZ() + 0.1, CROWN, 0.6f);
     }
 
     private Entity slotBody(int k) {
@@ -1245,7 +1266,7 @@ public final class SnowQueenFightGoal extends Goal {
                 // The glint: a bright flash on the reflection first, then its line is marked.
                 level.sendParticles(ParticleTypes.END_ROD, body.getX(), body.getY() + 1.6, body.getZ(), 12, 0.2, 0.3, 0.2, 0.05);
                 level.playSound(null, body.getX(), body.getY(), body.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.4f, 1.6f);
-                Beam b = addBeam(level, body, target, n("prison_strike_windup", 26), n("prison_strike_damage", 7), "prison_strike_hit");
+                Beam b = addBeam(level, body, target, n("prison_strike_windup", 33), n("prison_strike_damage", 7), "prison_strike_hit");
                 stat("prison_glint");
                 if (b != null && k == realSlot) {
                     stat("prison_real_strike");

@@ -1,6 +1,7 @@
 package dev.twilightreckoning.boss.newboss;
 
 import dev.twilightreckoning.boss.BossTuning;
+import dev.twilightreckoning.boss.Telegraph;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -149,20 +150,14 @@ public abstract class NewBossFightGoal<E extends NewBossEntity> extends Goal {
         return Math.sqrt(dx * dx + dz * dz);
     }
 
-    /** A marked lane on the floor: the strip within "half" of the line a-b, drawn as its outline. */
+    /** A marked lane on the floor: the strip within "half" of the line a-b, drawn as its outline plus a centre stripe. */
     protected static void lane(ServerLevel level, Vec3 a, Vec3 b, double half, int color) {
-        Vec3 d = new Vec3(b.x - a.x, 0, b.z - a.z);
-        if (d.lengthSqr() < 1.0e-6) {
-            return;
-        }
-        d = d.normalize();
-        Vec3 side = new Vec3(-d.z, 0, d.x).scale(half);
-        Vec3 a0 = new Vec3(a.x, a.y + 0.1, a.z);
-        Vec3 b0 = new Vec3(b.x, b.y + 0.1, b.z);
-        dev.twilightreckoning.boss.Telegraph.line(level, a0.add(side), b0.add(side), color);
-        dev.twilightreckoning.boss.Telegraph.line(level, a0.subtract(side), b0.subtract(side), color);
-        dev.twilightreckoning.boss.Telegraph.line(level, a0.add(side), a0.subtract(side), color);
-        dev.twilightreckoning.boss.Telegraph.line(level, b0.add(side), b0.subtract(side), color);
+        Telegraph.lane(level, new Vec3(a.x, a.y + 0.1, a.z), new Vec3(b.x, b.y + 0.1, b.z), half, color);
+    }
+
+    /** A damaging wind-up for this boss after every speed scale, raised to the shared minimum for its damage. */
+    protected int warn(double ticks, double damage) {
+        return Telegraph.windup(boss.tuningName(), ticks, damage);
     }
 
     /** Close enough in height to be standing on the floor a mark is drawn on. */

@@ -81,6 +81,7 @@ public final class KeeperFightGoal extends NewBossFightGoal<KeeperEntity> {
     private int aimT = -1;
     private Vec3 aimFrom;
     private Vec3 aimTo;
+    private Vec3 aimAt;
     private final List<Bolt> bolts = new ArrayList<>();
     private int shiftCd = 120;
     private int rustleT = -1;
@@ -264,7 +265,7 @@ public final class KeeperFightGoal extends NewBossFightGoal<KeeperEntity> {
     private void tickLungeMark(ServerLevel level) {
         hold();
         face(lungeDir);
-        int warn = (int) (n("lunge_warn", 18) * pace());
+        int warn = warn(n("lunge_warn", 26) * pace(), n("lunge_damage", 8));
         if (actT % 3 == 1) {
             lane(level, lungeFrom, lungeTo, laneHalf(), Telegraph.WARN);
         }
@@ -321,6 +322,7 @@ public final class KeeperFightGoal extends NewBossFightGoal<KeeperEntity> {
             if (aim.lengthSqr() < 1.0e-4) {
                 return;
             }
+            aimAt = aimFrom.add(aim);
             aimTo = aimFrom.add(aim.normalize().scale(n("bolt_range", 24)));
             var clip = level.clip(new ClipContext(aimFrom, aimTo, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, boss));
             if (clip.getType() != HitResult.Type.MISS) {
@@ -331,9 +333,19 @@ public final class KeeperFightGoal extends NewBossFightGoal<KeeperEntity> {
         }
         aimT++;
         if (aimT % 3 == 1) {
-            Telegraph.line(level, aimFrom, aimTo, Telegraph.RUNE);
+            // Red aim line that stops short of the target's head, a ring under the aimed spot, then the rest of the path.
+            Vec3 along = aimTo.subtract(aimFrom);
+            double toAt = aimAt.subtract(aimFrom).length();
+            if (toAt < along.length()) {
+                Telegraph.aim(level, aimFrom, aimAt, Telegraph.WARN);
+                if (along.length() > toAt + 1.5) {
+                    Telegraph.line(level, aimFrom.add(along.normalize().scale(toAt + 1.5)), aimTo, Telegraph.WARN);
+                }
+            } else {
+                Telegraph.aim(level, aimFrom, aimTo, Telegraph.WARN);
+            }
         }
-        if (aimT >= (int) n("bolt_warn", 14)) {
+        if (aimT >= warn(n("bolt_warn", 26), n("bolt_damage", 4))) {
             Vec3 d = aimTo.subtract(aimFrom);
             double len = d.length();
             double speed = n("bolt_speed", 0.35);
@@ -353,7 +365,7 @@ public final class KeeperFightGoal extends NewBossFightGoal<KeeperEntity> {
             level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, b.pos.x, b.pos.y, b.pos.z, 2, 0.08, 0.08, 0.08, 0.0);
             if (t % 4 == 0) {
                 // Keep the rest of the path marked while the bolt flies.
-                Telegraph.line(level, b.pos, b.end, Telegraph.RUNE);
+                Telegraph.line(level, b.pos, b.end, Telegraph.WARN);
             }
             boolean gone = b.life <= 0;
             AABB box = new AABB(b.pos, b.pos).inflate(r);
@@ -524,11 +536,12 @@ public final class KeeperFightGoal extends NewBossFightGoal<KeeperEntity> {
         boss.setStill(true);
         hold();
         stat("scream_mark");
+        Telegraph.phase(level, boss);
     }
 
     private void tickScream(ServerLevel level) {
         hold();
-        int warn = (int) n("scream_warn", 40);
+        int warn = warn(n("scream_warn", 50), n("scream_damage", 6));
         double radius = n("scream_radius", 8);
         if (actT <= warn && actT % 3 == 1) {
             Telegraph.circle(level, screamAt, radius, (double) actT / warn, Telegraph.WARN);
@@ -564,6 +577,7 @@ public final class KeeperFightGoal extends NewBossFightGoal<KeeperEntity> {
         if (!boss.flag(KeeperEntity.F_DARK)) {
             boss.setFlag(KeeperEntity.F_DARK, true);
             int out = snuffLanterns(level);
+            Telegraph.phase(level, boss);
             stat("dark");
             TwilightReckoning.LOG.debug("Keeper put out {} lanterns", out);
         }

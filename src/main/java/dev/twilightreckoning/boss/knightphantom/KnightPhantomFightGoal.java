@@ -226,7 +226,12 @@ public final class KnightPhantomFightGoal extends Goal {
 
     /** Lane mark grown by pad at both ends, so it covers the same span the hit check uses. */
     private static void hitLaneMark(ServerLevel level, Vec3 a, Vec3 d, double length, double half, double pad) {
-        laneMark(level, a.subtract(d.scale(pad)), d, length + 2 * pad, half, Telegraph.WARN);
+        hitLane(level, a.subtract(d.scale(pad)), d, length + 2 * pad, half);
+    }
+
+    /** A damage lane: outline plus centre stripe, red. */
+    private static void hitLane(ServerLevel level, Vec3 a, Vec3 d, double length, double half) {
+        Telegraph.lane(level, a, a.add(d.scale(length)), half, Telegraph.WARN);
     }
 
     private static void laneMark(ServerLevel level, Vec3 a, Vec3 d, double length, double half, int color) {
@@ -321,9 +326,11 @@ public final class KnightPhantomFightGoal extends Goal {
                 STATS.putIfAbsent("phase" + p, 1);
             }
             lastPhase = phase;
+            Telegraph.phase(level, boss);
         }
         if (expert(level) && squad.size() == 1 && squadSize > 1 && !boss.entityTags().contains(KnightPhantomRework.TAG_OATH) && act == Act.NONE) {
             boss.addTag(KnightPhantomRework.TAG_OATH);
+            Telegraph.phase(level, boss);
             order(Act.OATH, target, 1.0, Double.NaN);
             stat("oath");
             return;
@@ -442,7 +449,7 @@ public final class KnightPhantomFightGoal extends Goal {
                 g.orderLane(Act.PHALANX, target, windScale, laneStart, d, reach * 2, floor);
             }
         }
-        gapUntil = boss.tickCount + (int) n("gather_ticks", 30) + (int) (n("phalanx_windup", 40) * windScale)
+        gapUntil = boss.tickCount + (int) n("gather_ticks", 30) + Telegraph.windup(KnightPhantomRework.NAME, n("phalanx_windup", 50) * windScale, n("phalanx_damage", 9))
                 + (int) (reach * 2 / n("phalanx_speed", 0.6)) + 5;
         stat("start_phalanx");
     }
@@ -483,14 +490,22 @@ public final class KnightPhantomFightGoal extends Goal {
             default -> "echo_windup";
         };
         double base = switch (act) {
-            case LANCE -> 30;
-            case VOLLEY -> 28;
-            case QUAKE -> 30;
-            case PHALANX -> 40;
-            case OATH -> 50;
-            default -> 35;
+            case LANCE -> 38;
+            case VOLLEY -> 35;
+            case QUAKE -> 38;
+            case PHALANX -> 50;
+            case OATH -> 62;
+            default -> 44;
         };
-        return Math.max(10, (int) (n(key, base) * scale));
+        double damage = switch (act) {
+            case LANCE -> n("lance_damage", 10);
+            case VOLLEY -> n("axe_damage", 6);
+            case QUAKE -> n("quake_damage", 8);
+            case PHALANX -> n("phalanx_damage", 9);
+            default -> n("echo_damage", 8);
+        };
+        // Phase 3 and the last oath speed it up, but never below the shared minimum.
+        return Telegraph.windup(KnightPhantomRework.NAME, n(key, base) * scale, damage);
     }
 
     private void tickAct(ServerLevel level) {
@@ -675,6 +690,10 @@ public final class KnightPhantomFightGoal extends Goal {
         front = Math.min(len, front + speed);
         face(dir);
         Vec3 at = start.add(dir.scale(front));
+        if (t % 3 == 0 && front < len) {
+            // the part of the lane still ahead stays marked
+            hitLaneMark(level, new Vec3(at.x, groundY + 0.02, at.z), dir, len - front, hw, boss.getBbWidth() / 2.0 + 0.3);
+        }
         boss.setPos(at.x, groundY, at.z);
         hold();
         if (t % 2 == 0) {
@@ -724,6 +743,9 @@ public final class KnightPhantomFightGoal extends Goal {
             }
             Vec3 d = lanes.get(i);
             Vec3 at = start.add(d.scale(fronts[i]));
+            if (t % 3 == 0 && fronts[i] < len) {
+                hitLaneMark(level, new Vec3(at.x, groundY + 0.02, at.z), d, len - fronts[i], hw, 0.3);
+            }
             level.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, item), at.x, axeY, at.z, 2, 0.1, 0.1, 0.1, 0.02);
             for (Player p : victims(level)) {
                 if (hit.contains(p.getUUID())) {
@@ -805,6 +827,9 @@ public final class KnightPhantomFightGoal extends Goal {
             Vec3 d = lanes.get(i);
             Vec3 s = laneStarts.get(i);
             Vec3 at = s.add(d.scale(fronts[i]));
+            if (t % 3 == 0 && fronts[i] < len) {
+                hitLaneMark(level, new Vec3(at.x, groundY + 0.02, at.z), d, len - fronts[i], hw, hw);
+            }
             level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, at.x, groundY + 1.0, at.z, 6, hw * 0.4, 0.8, hw * 0.4, 0.01);
             level.sendParticles(ParticleTypes.SMOKE, at.x, groundY + 2.0, at.z, 3, hw * 0.4, 0.6, hw * 0.4, 0.01);
             for (Player p : victims(level)) {

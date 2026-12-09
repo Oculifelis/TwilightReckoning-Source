@@ -127,10 +127,12 @@ public final class BogBruteFightGoal extends NewBossFightGoal<BogBruteEntity> {
         LivingEntity target = boss.getTarget();
         if (act == Act.WALK) {
             if (!boss.flag(BogBruteEntity.F_BURST) && healthFrac() <= n("burst_at", 0.5)) {
+                Telegraph.phase(level, boss);
                 beginBurst();
             } else if (!torn(level) && expert(level) && healthFrac() <= n("torn_at", 0.3)) {
                 boss.setFlag(BogBruteEntity.F_TORN, true);
                 stat("torn");
+                Telegraph.phase(level, boss);
                 level.sendParticles(ParticleTypes.ITEM_SLIME, boss.getX(), boss.getY() + 2.4, boss.getZ(), 30, 0.6, 0.6, 0.6, 0.1);
             }
         }
@@ -210,7 +212,7 @@ public final class BogBruteFightGoal extends NewBossFightGoal<BogBruteEntity> {
 
     private void tickSlam(ServerLevel level) {
         hold();
-        int warn = (int) (n("slam_warn", 26) * pace(level));
+        int warn = warn(n("slam_warn", 42) * pace(level), n("slam_damage", 9));
         double half = n("slam_half", 1.0);
         if (actT < warn && actT % 3 == 1) {
             lane(level, laneA, laneB, half, Telegraph.WARN);
@@ -247,7 +249,7 @@ public final class BogBruteFightGoal extends NewBossFightGoal<BogBruteEntity> {
 
     private void tickStomp(ServerLevel level) {
         hold();
-        int warn = (int) (n("stomp_warn", 20) * pace(level));
+        int warn = warn(n("stomp_warn", 30) * pace(level), n("stomp_damage", 7));
         double r = n("stomp_radius", 3.5);
         if (actT < warn && actT % 3 == 1) {
             Telegraph.circle(level, stompAt, r, (double) actT / warn, Telegraph.WARN);
@@ -376,7 +378,7 @@ public final class BogBruteFightGoal extends NewBossFightGoal<BogBruteEntity> {
 
     private void tickBurst(ServerLevel level) {
         hold();
-        int warn = (int) n("burst_warn", 30);
+        int warn = warn(n("burst_warn", 38), n("burst_damage", 5));
         double r = n("burst_radius", 3.0);
         if (actT < warn && actT % 3 == 1) {
             Telegraph.circle(level, stompAt, r, (double) actT / warn, Telegraph.WARN);
@@ -477,7 +479,7 @@ public final class BogBruteFightGoal extends NewBossFightGoal<BogBruteEntity> {
 
     private void tickJets(ServerLevel level) {
         int cycle = (int) n("jet_interval", 120);
-        int warn = (int) n("jet_warn", 30);
+        int warn = warn(n("jet_warn", 38), n("jet_damage", 4));
         int burn = (int) n("jet_burn", 20);
         double r = n("jet_radius", 1.5);
         jetT = (jetT + 1) % cycle;
@@ -495,6 +497,12 @@ public final class BogBruteFightGoal extends NewBossFightGoal<BogBruteEntity> {
         if (jetT >= start + warn) {
             if (jetT == start + warn) {
                 stat("jet");
+            }
+            if ((jetT - start - warn) % 3 == 0) {
+                // Keep the burning vents marked while they burn.
+                for (Vec3 j : jets) {
+                    Telegraph.circle(level, j, r, 1.0, Telegraph.WARN);
+                }
             }
             for (Vec3 j : jets) {
                 level.sendParticles(ParticleTypes.FLAME, j.x, j.y + 1.2, j.z, 6, r * 0.3, 1.0, r * 0.3, 0.02);
@@ -538,7 +546,7 @@ public final class BogBruteFightGoal extends NewBossFightGoal<BogBruteEntity> {
 
     private void tickSweep(ServerLevel level) {
         hold();
-        int warn = (int) n("sweep_warn", 26);
+        int warn = warn(n("sweep_warn", 40), n("sweep_damage", 10));
         double r = n("sweep_radius", 7);
         if (actT < warn && actT % 3 == 1) {
             Telegraph.sector(level, stompAt, sweepA0, sweepA1, 0, r, Telegraph.WARN);

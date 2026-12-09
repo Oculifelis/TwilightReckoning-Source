@@ -1,0 +1,11 @@
+{
+  "min_warn_ticks": 24,
+  "min_big_warn_ticks": 34,
+  "big_hit_damage": 9.0,
+  "tell_sound": "minecraft:entity.evoker.prepare_attack",
+  "tell_volume": 1.6,
+  "tell_pitch": 1.2,
+  "phase_sound": "minecraft:block.trial_spawner.ominous_activate",
+  "phase_volume": 2.0,
+  "phase_pitch": 0.8
+}

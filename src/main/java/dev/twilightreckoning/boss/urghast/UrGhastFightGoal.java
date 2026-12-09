@@ -14,7 +14,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -315,39 +314,31 @@ public final class UrGhastFightGoal extends Goal {
 
     // ================================================================ markers
 
-    private static void dust(ServerLevel level, double x, double y, double z, int color, float size) {
-        level.sendParticles(new DustParticleOptions(color, size), x, y, z, 1, 0, 0, 0, 0);
-    }
-
+    /** Ring on the floor drawn as short Telegraph lines, so it glows and a red ring counts as a warning. */
     private static void ring(ServerLevel level, Vec3 c, double r, int color) {
-        int n = Math.max(12, (int) (r * 9));
-        for (int i = 0; i < n; i++) {
+        int n = Math.max(12, (int) (r * 2));
+        Vec3 prev = null;
+        for (int i = 0; i <= n; i++) {
             double a = Math.PI * 2 * i / n;
-            dust(level, c.x + Math.cos(a) * r, c.y + 0.08, c.z + Math.sin(a) * r, color, 0.8f);
+            Vec3 p = new Vec3(c.x + Math.cos(a) * r, c.y, c.z + Math.sin(a) * r);
+            if (prev != null) {
+                Telegraph.line(level, prev, p, color);
+            }
+            prev = p;
         }
     }
 
-    /** Ring band between rIn and rOut: both edges plus a dotted middle line. */
+    /** Ring band between rIn and rOut: both edges plus a middle line. */
     private static void band(ServerLevel level, Vec3 c, double rIn, double rOut, int color) {
         if (rIn > 0.05) {
             ring(level, c, rIn, color);
         }
         ring(level, c, rOut, color);
-        double mid = (rIn + rOut) / 2;
-        int n = Math.max(8, (int) (mid * 4));
-        for (int i = 0; i < n; i++) {
-            double a = Math.PI * 2 * i / n;
-            dust(level, c.x + Math.cos(a) * mid, c.y + 0.08, c.z + Math.sin(a) * mid, color, 0.6f);
-        }
+        ring(level, c, (rIn + rOut) / 2, color);
     }
 
     private static void rect(ServerLevel level, Vec3 a, Vec3 d, double length, double half, int color) {
-        Vec3 side = new Vec3(-d.z, 0, d.x).scale(half);
-        Vec3 b = a.add(d.scale(length));
-        Telegraph.line(level, a.add(side), b.add(side), color);
-        Telegraph.line(level, a.subtract(side), b.subtract(side), color);
-        Telegraph.line(level, a.add(side), a.subtract(side), color);
-        Telegraph.line(level, b.add(side), b.subtract(side), color);
+        Telegraph.lane(level, a, a.add(d.scale(length)), half, color);
     }
 
     /** Square outline of the Ur-Ghast's own footprint (its hitbox is a square box). */
@@ -436,17 +427,20 @@ public final class UrGhastFightGoal extends Goal {
         if (!has(UrGhastRework.TAG_TANTRUM1) && frac <= n("tantrum1_health", 0.66)) {
             boss.addTag(UrGhastRework.TAG_TANTRUM1);
             stat("phase2");
+            Telegraph.phase(level, boss);
             begin(level, Act.TANTRUM, target);
             return;
         }
         if (!has(UrGhastRework.TAG_TANTRUM2) && frac <= n("tantrum2_health", 0.33)) {
             boss.addTag(UrGhastRework.TAG_TANTRUM2);
             stat("phase3");
+            Telegraph.phase(level, boss);
             begin(level, Act.TANTRUM, target);
             return;
         }
         if (expert(level) && has(UrGhastRework.TAG_TANTRUM2) && !has(UrGhastRework.TAG_GRIEF) && frac <= n("expert_health", 0.15)) {
             boss.addTag(UrGhastRework.TAG_GRIEF);
+            Telegraph.phase(level, boss);
             begin(level, Act.GRIEF, target);
             return;
         }
@@ -468,8 +462,9 @@ public final class UrGhastFightGoal extends Goal {
         begin(level, pick, target);
     }
 
-    private int windup(String key, double fallback) {
-        return Math.max(10, (int) Math.round(n(key, fallback) * scale));
+    /** Wind-up after the phase 3 and Expert scales, never below the shared minimum (longer still for big hits). */
+    private int windup(String key, double fallback, double damage) {
+        return Telegraph.windup(UrGhastRework.NAME, n(key, fallback) * scale, damage);
     }
 
     /** A floor point near the target, kept inside the arena. */
@@ -510,11 +505,11 @@ public final class UrGhastFightGoal extends Goal {
                     double d = Mth.lerp(boss.getRandom().nextDouble(), n("barrage_spread_min", 3), n("barrage_spread_max", 6));
                     spots.add(floorPoint(level, tp.x + Math.cos(ang) * d, tp.z + Math.sin(ang) * d, tp.y, 0));
                 }
-                warn = windup("barrage_windup", 30);
+                warn = windup("barrage_windup", 38, n("barrage_damage", 8));
             }
             case ECHO -> {
                 spots.add(tp);
-                warn = windup("echo_windup", 30);
+                warn = windup("echo_windup", 38, n("echo_damage", 6));
             }
             case PILLARS -> {
                 int count = (int) n("pillar_count", 5);
@@ -525,7 +520,7 @@ public final class UrGhastFightGoal extends Goal {
                     double d = n("pillar_ring", 4.5);
                     spots.add(floorPoint(level, tp.x + Math.cos(ang) * d, tp.z + Math.sin(ang) * d, tp.y, 0));
                 }
-                warn = windup("pillar_windup", 35);
+                warn = windup("pillar_windup", 44, n("pillar_damage", 8));
             }
             case LANE -> {
                 int count = phase() >= 3 ? 2 : 1;
@@ -540,34 +535,34 @@ public final class UrGhastFightGoal extends Goal {
                 fronts = new double[count];
                 len = half * 2;
                 hw = n("lane_half_width", 1.5);
-                warn = windup("lane_windup", 35);
+                warn = windup("lane_windup", 44, n("lane_damage", 6));
             }
             case SWEEP -> {
                 start = new Vec3(boss.getX(), groundY, boss.getZ());
                 aim = Math.atan2(tp.z - start.z, tp.x - start.x);
                 len = n("sweep_range", 16);
-                warn = windup("sweep_windup", 30);
+                warn = windup("sweep_windup", 38, n("sweep_damage", 9));
             }
             case DIVE -> {
                 double half = boss.getBbWidth() / 2.0;
                 Vec3 c = floorPoint(level, target.getX(), target.getZ(), target.getY(), half);
                 start = new Vec3(c.x, groundY, c.z);
                 hw = half;
-                warn = windup("dive_windup", 40);
+                warn = windup("dive_windup", 50, n("dive_damage", 12));
             }
             case TANTRUM -> {
                 waves = (int) n("tantrum_waves", 3) + (phase() >= 3 ? (int) n("tantrum2_extra_waves", 1) : 0);
                 boss.addTag(UrGhastRework.TAG_UNTOUCHABLE);
                 boss.spawnGhastsAtTraps(level);
                 boss.playSound(TFSounds.UR_GHAST_TANTRUM.get(), 4.0f, boss.getVoicePitch());
-                warn = windup("tantrum_windup", 40);
+                warn = windup("tantrum_windup", 50, n("tantrum_damage", 6));
                 stat("tantrum");
             }
             case GRIEF -> {
                 waves = (int) n("grief_turns", 4);
                 boss.addTag(UrGhastRework.TAG_UNTOUCHABLE);
                 boss.playSound(TFSounds.UR_GHAST_TANTRUM.get(), 4.0f, boss.getVoicePitch() * 0.8f);
-                warn = windup("grief_windup", 40);
+                warn = windup("grief_windup", 50, n("grief_damage", 8));
                 stat("grief");
             }
             default -> { }
@@ -877,6 +872,8 @@ public final class UrGhastFightGoal extends Goal {
                 for (int k = 0; k < sectors; k++) {
                     Telegraph.sector(level, centre, rot + width * k, rot + width * (k + 1), 0, arena, k == safeSector ? Telegraph.SAFE : Telegraph.WARN);
                 }
+                // fill the safe sector more so the way out is easy to spot
+                Telegraph.sector(level, centre, rot + width * safeSector, rot + width * (safeSector + 1), 0, arena * 0.55, Telegraph.SAFE);
             }
             if (within % 2 == 0) {
                 Vec3 m = mouth();
