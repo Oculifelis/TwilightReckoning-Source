@@ -3,7 +3,9 @@ package dev.twilightreckoning.boss.lich;
 import dev.twilightreckoning.TwilightReckoning;
 import dev.twilightreckoning.boss.BossRework;
 import net.minecraft.resources.Identifier;
+import java.lang.reflect.Field;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import twilightforest.entity.ai.goal.AttemptToGoHomeGoal;
 import twilightforest.entity.ai.goal.LichAbsorbMinionsGoal;
 import twilightforest.entity.ai.goal.LichMinionsGoal;
 import twilightforest.entity.ai.goal.LichPopMobsGoal;
@@ -38,16 +40,49 @@ public final class LichRework implements BossRework<Lich> {
                 || g instanceof LichMinionsGoal
                 || g instanceof LichPopMobsGoal
                 || g instanceof LichAbsorbMinionsGoal
-                || g instanceof MeleeAttackGoal);
+                || g instanceof MeleeAttackGoal
+                // Twilight Forest's go-home goals sit at priority 0 and teleport the Lich; they would stop the fight goal.
+                || g instanceof AttemptToGoHomeGoal);
         if (lich.isShadowClone()) {
-            lich.goalSelector.addGoal(1, new LichCloneGoal(lich));
+            lich.goalSelector.addGoal(0, new LichCloneGoal(lich));
         } else {
             if (!lich.entityTags().contains(TAG_SKULL) && lich.removeTag(TAG_UNTOUCHABLE)) {
                 lich.setNoGravity(false);
                 lich.setTeleportInvisibility(0);
             }
-            lich.goalSelector.addGoal(1, new LichFightGoal(lich));
+            holdTeleports(lich);
+            lich.goalSelector.addGoal(0, new LichFightGoal(lich));
         }
         TwilightReckoning.LOG.info("Lich fight rework applied (clone: {})", lich.isShadowClone());
+    }
+
+    private static final Field HITS_WITHOUT_TELEPORT = hitsField();
+
+    private static Field hitsField() {
+        try {
+            Field f = Lich.class.getDeclaredField("hitsWithoutTeleport");
+            f.setAccessible(true);
+            return f;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            TwilightReckoning.LOG.warn("Lich hit teleports cannot be held off directly: {}", e.toString());
+            return null;
+        }
+    }
+
+    /**
+     * Keeps Twilight Forest's own Lich logic quiet: no minions to summon, and the hit counter that decides a
+     * teleport on hit is pushed far below zero so the roll never passes. Called on join and every fight tick.
+     */
+    public static void holdTeleports(Lich lich) {
+        if (lich.getMinionsToSummon() != 0) {
+            lich.setMinionsToSummon(0);
+        }
+        if (HITS_WITHOUT_TELEPORT != null) {
+            try {
+                HITS_WITHOUT_TELEPORT.setInt(lich, Integer.MIN_VALUE / 2);
+            } catch (IllegalAccessException ignored) {
+                // The fight goal still snaps the Lich back to its spot.
+            }
+        }
     }
 }

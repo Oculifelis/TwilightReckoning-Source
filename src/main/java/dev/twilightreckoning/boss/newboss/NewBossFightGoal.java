@@ -46,7 +46,8 @@ public abstract class NewBossFightGoal<E extends NewBossEntity> extends Goal {
     protected NewBossFightGoal(E boss, Stats stats) {
         this.boss = boss;
         this.stats = stats;
-        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
+        // No JUMP: FloatGoal holds it at priority 0 and would stop the fight in deep water.
+        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
     protected double n(String key, double fallback) {

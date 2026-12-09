@@ -127,6 +127,7 @@ public final class LichFightGoal extends Goal {
             phase = SKULL;
             lich.setNoGravity(true);
         } else {
+            anchor = null;
             phase = wantPhase();
             if (phase == 2) {
                 lich.addTag(LichRework.TAG_P2);
@@ -185,11 +186,10 @@ public final class LichFightGoal extends Goal {
         }
         lich.getLookControl().setLookAt(target, 30, 30);
         lich.getNavigation().stop();
+        LichRework.holdTeleports(lich);
         tickStrikes(level);
-        if (phase == 2 && anchor != null && shift <= 0 && lich.position().distanceToSqr(anchor) > 2.25) {
-            // Twilight Forest teleports the Lich when it is hit; in phase 2 only the marked jumps may move it.
-            lich.snapTo(anchor.x, anchor.y, anchor.z, lich.getYRot(), lich.getXRot());
-            stat("tf_teleport_undone");
+        if (act != Act.RISE) {
+            holdSpot();
         }
         if (shift > 0) {
             tickShift(level);
@@ -219,6 +219,38 @@ public final class LichFightGoal extends Goal {
         if (stormCd > 0) {
             stormCd--;
         }
+    }
+
+    /**
+     * Twilight Forest teleports the Lich when it is hit, when it stands in a wall and when it strays from home.
+     * In every phase only this goal moves it, so any other move is undone and the teleport fade is cleared.
+     */
+    private void holdSpot() {
+        if (anchor == null) {
+            anchor = lich.position();
+            return;
+        }
+        if (lich.position().distanceToSqr(anchor) > 2.25) {
+            if (outsideHome(anchor)) {
+                // The spot itself is out of the tower (it fell, or was pushed out): Twilight Forest's trip home stands.
+                anchor = lich.position();
+                return;
+            }
+            lich.snapTo(anchor.x, anchor.y, anchor.z, lich.getYRot(), lich.getXRot());
+            lich.setDeltaMovement(Vec3.ZERO);
+            lich.setTeleportInvisibility(0);
+            stat("tf_teleport_undone");
+        }
+    }
+
+    /** Same test as Twilight Forest's home check, for a spot instead of the Lich's own height. */
+    private boolean outsideHome(Vec3 p) {
+        if (lich.getRestrictionPoint() == null) {
+            return false;
+        }
+        BlockPos home = lich.getRestrictionPoint().pos();
+        int r = lich.getHomeRadius();
+        return home.distToCenterSqr(p) > (double) r * r || lich.getPhase() == 3 && p.y < home.getY() - 3;
     }
 
     private void begin(Act a) {
@@ -252,9 +284,9 @@ public final class LichFightGoal extends Goal {
         if (shift <= 0) {
             phase = nextPhase;
             lich.removeTag(LichRework.TAG_UNTOUCHABLE);
+            anchor = lich.position();
             if (phase == 2) {
                 lich.addTag(LichRework.TAG_P2);
-                anchor = lich.position();
             }
             cd = 20;
             helperCd = (int) n("helper_first", 60);
@@ -407,6 +439,9 @@ public final class LichFightGoal extends Goal {
             Vec3 c = target.position();
             for (int i = 0; i < 4; i++) {
                 points[i] = stand(level, c.x + DX[i] * radius, c.y, c.z + DZ[i] * radius);
+                if (points[i] != null && outsideHome(points[i])) {
+                    points[i] = null;
+                }
             }
             List<Integer> ok = new ArrayList<>();
             for (int i = 0; i < 4; i++) {

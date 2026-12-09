@@ -118,6 +118,11 @@ public final class KeeperFightGoal extends NewBossFightGoal<KeeperEntity> {
         aimT = -1;
     }
 
+    /** The scream is the only act that makes the Keeper untouchable. */
+    public boolean isScreaming() {
+        return act == Act.SCREAM;
+    }
+
     private boolean phase2() {
         return boss.flag(KeeperEntity.F_SCREAMED);
     }
