@@ -29,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import twilightforest.entity.boss.Hydra;
@@ -154,6 +155,7 @@ public final class HydraFightGoal extends Goal {
         int regrowAt = -1;
         boolean growing;
         int toughOnBorn;
+        int taken;
 
         H(int i) {
             this.i = i;
@@ -184,6 +186,11 @@ public final class HydraFightGoal extends Goal {
     private double ringR = -1;
     private float heldYaw;
     private final Set<UUID> bodyHit = new HashSet<>();
+    /** Regrows started this fight, held against regrow_cap. */
+    private int regrowsUsed;
+    /** Set by onHurt when a hit was cut down by Twilight Forest's closed-mouth rule; the next tick tops up the head that took it. */
+    private float pendingHeadMult = 1;
+    private int pendingTick = -1;
 
     public HydraFightGoal(Hydra boss) {
         this.boss = boss;
@@ -242,7 +249,8 @@ public final class HydraFightGoal extends Goal {
     }
 
     private float healthFrac() {
-        return boss.getHealth() / boss.getMaxHealth();
+        // A hair over the true fraction, so a boss held at exactly a floor (36/360 as a float is above 0.1) still counts as there.
+        return boss.getHealth() / boss.getMaxHealth() - 1.0e-4f;
     }
 
     private boolean managed(int i) {
@@ -351,6 +359,7 @@ public final class HydraFightGoal extends Goal {
                 stat("tf_bad_state");
             }
         }
+        topUpHeadDamage(now);
         tickHeads(level, now, expert);
         if (!phase2 && (healthFrac() <= n("phase2_health", 0.5) || allFirstHeadsDown())) {
             startPhase2(level, now, expert);
@@ -369,7 +378,36 @@ public final class HydraFightGoal extends Goal {
     }
 
     private int regrowTicks(boolean expert) {
-        return expert ? ni("expert_regrow_ticks", 300) : ni("regrow_ticks", 400);
+        return expert ? ni("expert_regrow_ticks", 450) : ni("regrow_ticks", 600);
+    }
+
+    /** regrow_cap is the number of heads that may grow back in one fight; below 0 means no cap. */
+    private boolean regrowLeft() {
+        int cap = ni("regrow_cap", 2);
+        return cap < 0 || regrowsUsed < cap;
+    }
+
+    /**
+     * Twilight Forest counts a closed-mouth hit on a head as an eighth, for the head and the body alike.
+     * onHurt already scales the body's share up to closed_hit_share; this gives the head that was hit the same share.
+     */
+    private void topUpHeadDamage(int now) {
+        boolean top = pendingTick >= 0 && now - pendingTick <= 1 && pendingHeadMult > 1;
+        for (int i = 0; i < 7; i++) {
+            HydraHeadContainer c = hc(i);
+            int cur = c.getDamageTaken();
+            int d = cur - heads[i].taken;
+            if (top && d > 0 && !c.isDead()) {
+                int extra = Math.round(d * (pendingHeadMult - 1));
+                c.addDamage(extra);
+                cur += extra;
+                stat("head_topup");
+            }
+            heads[i].taken = cur;
+        }
+        if (now - pendingTick > 1) {
+            pendingTick = -1;
+        }
     }
 
     private boolean allFirstHeadsDown() {
@@ -443,9 +481,15 @@ public final class HydraFightGoal extends Goal {
         h.step = 0;
         h.stump = ground(h.i);
         h.severedAt = now;
-        if (bodyPhase || (h.i == 0 && lastRisen) || h.i >= MANAGED) {
+        // Heads cut at or below no_regrow_below health stay down (0 turns this off).
+        boolean low = healthFrac() <= n("no_regrow_below", 0.3);
+        if (low) {
+            stat("stay_down");
+        }
+        if (bodyPhase || low || (h.i == 0 && lastRisen) || h.i >= MANAGED || !regrowLeft()) {
             h.regrowAt = -1;
         } else {
+            regrowsUsed++;
             h.regrowAt = now + regrowTicks(expert);
         }
         level.playSound(null, h.stump.x, h.stump.y, h.stump.z, SoundEvents.LAVA_POP, SoundSource.HOSTILE, 1.5f, 0.6f);
@@ -544,6 +588,16 @@ public final class HydraFightGoal extends Goal {
             burnStump(level, src.getEntity());
         }
         boolean lastAlive = lastRisen && !hc(0).isDead();
+        if ((!bodyPhase || lastAlive) && cutToEighth(src)) {
+            // Twilight Forest let through an eighth of this hit; closed_hit_share is the part that should land.
+            float mult = (float) (8.0 * n("closed_hit_share", 0.75));
+            if (mult > 1) {
+                event.setAmount(event.getAmount() * mult);
+                pendingHeadMult = mult;
+                pendingTick = boss.tickCount;
+                stat("closed_hit_scaled");
+            }
+        }
         if (bodyPhase && !lastAlive) {
             float amt = (float) Math.max(event.getAmount() * n("body_damage_mult", 5.0), n("body_damage_min", 2.0));
             event.setAmount(amt);
@@ -567,6 +621,33 @@ public final class HydraFightGoal extends Goal {
             }
             stat("floor_block");
         }
+    }
+
+    /**
+     * True when Twilight Forest cut this hit to an eighth: every hit except one on a head whose mouth is open.
+     * The open head counts as hit when the attacker looks at it, or a projectile lands next to it.
+     */
+    private boolean cutToEighth(DamageSource src) {
+        Entity by = src.getEntity();
+        Entity direct = src.getDirectEntity();
+        for (int i = 0; i < 7; i++) {
+            HydraHeadContainer c = hc(i);
+            if (c.isDead() || c.headEntity == null || c.headEntity.getMouthOpen() <= 0.5f) {
+                continue;
+            }
+            AABB box = c.headEntity.getBoundingBox().inflate(0.6);
+            if (direct != null && direct != by) {
+                if (box.inflate(1.0).contains(direct.position())) {
+                    return false;
+                }
+            } else if (by instanceof LivingEntity le) {
+                Vec3 eye = le.getEyePosition();
+                if (box.contains(eye) || box.clip(eye, eye.add(le.getLookAngle().scale(24))).isPresent()) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private void burnStump(ServerLevel level, Entity by) {
