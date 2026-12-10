@@ -20,6 +20,7 @@ public final class TwilightReckoning {
         dev.twilightreckoning.boss.WarnDust.register(modBus);
         NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.hydra.HydraRework.class);
         NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.snowqueen.SnowQueenRework.class);
+        NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.alphayeti.AlphaYetiRework.class);
         dev.twilightreckoning.registry.TREntities.register(modBus);
         NeoForge.EVENT_BUS.register(dev.twilightreckoning.boss.dread.DreadRework.class);
         if (System.getProperty("twilightreckoning.selftest") != null) {

@@ -195,7 +195,7 @@ public final class LichFightGoal extends Goal {
         }
         lich.getLookControl().setLookAt(target, 30, 30);
         lich.getNavigation().stop();
-        LichRework.holdTeleports(lich);
+        LichRework.holdTeleports(lich, LichRework.lookMinions(phase < 3));
         tickStrikes(level);
         if (act != Act.RISE) {
             holdSpot();
