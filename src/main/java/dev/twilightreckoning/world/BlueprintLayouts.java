@@ -102,7 +102,7 @@ public final class BlueprintLayouts {
             new Tile("lich/a/t_2_0_0", 26, -1, -38, true),
             new Tile("lich/a/t_2_0_1", 26, -1, -6, true),
             new Tile("lich/a/t_2_0_2", 26, -1, 26, true),
-            new Tile("lich/a/t_2_1_0", 33, 47, -12, false))),
+            new Tile("lich/a/t_2_1_0", 31, 47, -14, false))),
         Map.entry("lich/b", List.of(
             new Tile("lich/b/t_0_0_0", -36, -1, -36, true),
             new Tile("lich/b/t_0_0_1", -36, -1, -4, true),
@@ -112,7 +112,7 @@ public final class BlueprintLayouts {
             new Tile("lich/b/t_1_0_0", -4, -1, -36, true),
             new Tile("lich/b/t_1_0_1", -4, -1, -4, true),
             new Tile("lich/b/t_1_0_2", -4, -1, 28, true),
-            new Tile("lich/b/t_1_1_0", -4, 47, -21, false),
+            new Tile("lich/b/t_1_1_0", -4, 47, -19, false),
             new Tile("lich/b/t_1_1_1", -4, 47, -4, false),
             new Tile("lich/b/t_2_0_0", 28, -1, -36, true),
             new Tile("lich/b/t_2_0_1", 28, -1, -4, true),

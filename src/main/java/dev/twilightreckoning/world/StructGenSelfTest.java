@@ -228,6 +228,9 @@ public final class StructGenSelfTest {
         top.sort(Map.Entry.<String, Integer>comparingByValue(Comparator.reverseOrder()));
         check(target.name() + "_blocks_built", built >= target.minBuilt(),
                 "built=" + built + " (need " + target.minBuilt() + ") top=" + top.subList(0, Math.min(6, top.size())));
+        if (target.name().equals("lich_tower")) {
+            checkLichWalk(level); // before checkRevamp, which takes the boss spawner away when it sets the boss off
+        }
         if (target.palette() != null) {
             checkRevamp(level, target, counts);
         }
@@ -595,6 +598,173 @@ public final class StructGenSelfTest {
             return;
         }
         spawnBoss(level, n, spawners.getFirst());
+    }
+
+    // ---- lich tower interior -----------------------------------------------------------------------------------------
+
+    /** Collision top of a block in its cell: -1 when it can be walked through, else the shape's highest point. */
+    private static double collisionTop(ServerLevel level, BlockPos p) {
+        net.minecraft.world.phys.shapes.VoxelShape shape = level.getBlockState(p).getCollisionShape(level, p);
+        return shape.isEmpty() ? -1 : shape.max(net.minecraft.core.Direction.Axis.Y);
+    }
+
+    /** Feet height of a player standing in cell (x, y, z), or NaN if a player can't stand there. */
+    private static double feetAt(ServerLevel level, int x, int y, int z) {
+        double c = collisionTop(level, new BlockPos(x, y, z));
+        double f;
+        if (c >= 0 && c <= 0.5) {
+            f = y + c;
+        } else if (c < 0) {
+            double below = collisionTop(level, new BlockPos(x, y - 1, z));
+            if (below < 0.99 || below > 1.01) {
+                return Double.NaN;
+            }
+            f = y;
+        } else {
+            return Double.NaN;
+        }
+        for (int yy = y + 1; yy <= (int) Math.floor(f + 1.8); yy++) {
+            if (collisionTop(level, new BlockPos(x, yy, z)) >= 0) {
+                return Double.NaN;
+            }
+        }
+        return f;
+    }
+
+    /**
+     * Walks the Lich Tower the way a player would, from just outside the front door: steps up at most 0.6 (a slab), drops
+     * at most 3.5, never jumps. Every storey, every side room and the boss room (LichWalkPlan, written by the exporter)
+     * must be reached. Also counts the loot chests and barrels, how many of them the walk passes, and the mob spawners.
+     */
+    private static void checkLichWalk(ServerLevel level) {
+        BoundingBox box = start.getBoundingBox();
+        String variant = start.getPieces().isEmpty() || !(start.getPieces().getFirst() instanceof BlueprintPiece bp) ? "?"
+                : bp.name().substring(0, bp.name().lastIndexOf('/'));
+        List<LichWalkPlan.Point> plan = LichWalkPlan.POINTS.get(variant);
+        BlockPos boss = null;
+        int chests = 0;
+        int barrels = 0;
+        int lootContainers = 0;
+        int spawners = 0;
+        int spawnersWithMob = 0;
+        List<BlockPos> containers = new ArrayList<>();
+        java.util.Set<String> mobs = new java.util.TreeSet<>();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = box.minX(); x <= box.maxX(); x++) {
+            for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                for (int y = box.minY(); y <= box.maxY(); y++) {
+                    p.set(x, y, z);
+                    String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString();
+                    switch (id) {
+                        case "twilightforest:lich_boss_spawner" -> boss = p.immutable();
+                        case "minecraft:chest", "minecraft:barrel" -> {
+                            if (id.equals("minecraft:chest")) {
+                                chests++;
+                            } else {
+                                barrels++;
+                            }
+                            if (level.getBlockEntity(p) instanceof net.minecraft.world.RandomizableContainer rc
+                                    && rc.getLootTable() != null
+                                    && String.valueOf(rc.getLootTable()).contains("twilightforest:chests/")) {
+                                lootContainers++;
+                                containers.add(p.immutable());
+                            }
+                        }
+                        case "minecraft:spawner" -> {
+                            spawners++;
+                            if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity sbe) {
+                                net.minecraft.world.entity.Entity e = sbe.getSpawner().getOrCreateDisplayEntity(level, p);
+                                if (e != null) {
+                                    spawnersWithMob++;
+                                    mobs.add(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath());
+                                }
+                            }
+                        }
+                        default -> { }
+                    }
+                }
+            }
+        }
+        log("lich_tower interior variant=" + variant + " chests=" + chests + " barrels=" + barrels + " loot=" + lootContainers
+                + " spawners=" + spawners + " mobs=" + mobs);
+        check("lich_tower_loot_containers", chests >= 12 && lootContainers >= 15,
+                "chests=" + chests + " barrels=" + barrels + " with_tf_loot_table=" + lootContainers);
+        check("lich_tower_mob_spawners", spawners >= 3 && spawnersWithMob == spawners,
+                "spawners=" + spawners + " with_mob=" + spawnersWithMob + " mobs=" + mobs);
+        if (plan == null || boss == null) {
+            check("lich_tower_walk_reaches_all", false, "variant=" + variant + " plan=" + (plan != null) + " boss_spawner=" + boss);
+            return;
+        }
+        LichWalkPlan.Point s0 = plan.getFirst();
+        int sx = boss.getX() + s0.dx();
+        int sz = boss.getZ() + s0.dz();
+        double f0 = Double.NaN;
+        for (int y = boss.getY() + s0.dy() + 2; y >= boss.getY() + s0.dy() - 3 && Double.isNaN(f0); y--) {
+            f0 = feetAt(level, sx, y, sz);
+        }
+        if (Double.isNaN(f0)) {
+            check("lich_tower_walk_reaches_all", false, "no standing spot at the door " + sx + "," + (boss.getY() + s0.dy()) + "," + sz);
+            return;
+        }
+        Map<Long, List<Double>> reached = new HashMap<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        Deque<double[]> todo = new ArrayDeque<>();
+        todo.add(new double[] {sx, sz, f0});
+        seen.add(sx + "," + sz + "," + f0);
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!todo.isEmpty() && seen.size() < 400_000) {
+            double[] c = todo.poll();
+            int x = (int) c[0];
+            int z = (int) c[1];
+            double f = c[2];
+            reached.computeIfAbsent(ChunkPos.pack(x, z), k -> new ArrayList<>()).add(f);
+            for (int[] d : dirs) {
+                int nx = x + d[0];
+                int nz = z + d[1];
+                if (nx < box.minX() || nx > box.maxX() || nz < box.minZ() || nz > box.maxZ()) {
+                    continue;
+                }
+                int fy = (int) Math.floor(f);
+                for (int y = fy + 1; y >= fy - 4; y--) {
+                    double g = feetAt(level, nx, y, nz);
+                    if (!Double.isNaN(g) && g >= f - 3.5 && g <= f + 0.6) {
+                        if (seen.add(nx + "," + nz + "," + g)) {
+                            todo.add(new double[] {nx, nz, g});
+                        }
+                        break;
+                    }
+                    double t = collisionTop(level, new BlockPos(nx, y, nz));
+                    if (t > 0.5) {
+                        break;
+                    }
+                }
+            }
+        }
+        List<String> missed = new ArrayList<>();
+        for (LichWalkPlan.Point pt : plan) {
+            int x = boss.getX() + pt.dx();
+            int y = boss.getY() + pt.dy();
+            int z = boss.getZ() + pt.dz();
+            boolean hit = reached.getOrDefault(ChunkPos.pack(x, z), List.of()).stream().anyMatch(f -> Math.abs(f - y) <= 0.6);
+            if (!hit) {
+                missed.add(pt.name());
+            }
+        }
+        int reachable = 0;
+        for (BlockPos cp : containers) {
+            boolean near = false;
+            for (int[] d : dirs) {
+                near |= reached.getOrDefault(ChunkPos.pack(cp.getX() + d[0], cp.getZ() + d[1]), List.of()).stream()
+                        .anyMatch(f -> Math.abs(f - cp.getY()) <= 1.0);
+            }
+            if (near) {
+                reachable++;
+            }
+        }
+        check("lich_tower_walk_reaches_all", missed.isEmpty(), "variant=" + variant + " points=" + plan.size() + " missed="
+                + missed + " standing_spots=" + seen.size());
+        check("lich_tower_loot_reachable", reachable == containers.size(),
+                "loot containers next to the walk=" + reachable + "/" + containers.size());
     }
 
     private static volatile List<net.minecraft.world.entity.Entity> JOINED;

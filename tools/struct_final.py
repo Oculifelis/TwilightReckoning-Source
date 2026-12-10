@@ -216,15 +216,67 @@ def naga():
                                    {"block": "minecraft:cracked_stone_bricks", "weight": 2}]}}}
 
 
+LICH_POINTS = {}
+
+
+def _loot(bid, table, x, y, z):
+    tag = {"id": ex.String(bid)}
+    if table:
+        tag["LootTable"] = ex.String(table)
+        tag["LootTableSeed"] = ex.nbtlib.Long(int(bk.hsh(x, y, z, 13) * 2 ** 40))
+    return ex.Compound(tag)
+
+
+def lich_items(items):
+    """the interior's chests, barrels, lecterns and mob spawners, from the blockout's own list"""
+    def fn(w, V, g):
+        out = {}
+        for (x, y, z), it in items.items():
+            kind = it[0]
+            if kind == "chest":
+                out[(x, y, z)] = chest(it[1], x, y, z, it[2])
+            elif kind == "barrel":
+                out[(x, y, z)] = ("minecraft:barrel", {"facing": it[2], "open": "false"},
+                                  _loot("minecraft:barrel", it[1], x, y, z))
+            elif kind == "lectern":
+                out[(x, y, z)] = ("minecraft:lectern", {"facing": it[1], "has_book": "false", "powered": "false"}, None)
+            elif kind == "spawner":
+                out[(x, y, z)] = ("minecraft:spawner", {}, ex.Compound({
+                    "id": ex.String("minecraft:mob_spawner"),
+                    "SpawnData": ex.Compound({"entity": ex.Compound({"id": ex.String(it[1])})})}))
+        return out
+    return fn
+
+
+def write_lich_plan(root):
+    """LichWalkPlan.java: the places the self-test walk must reach, as offsets from the boss spawner"""
+    lines = ["package dev.twilightreckoning.world;", "", "import java.util.List;", "import java.util.Map;", "",
+             "/** Written by tools/struct_final.py from the Lich Tower blockout. Offsets from the boss spawner;",
+             " *  the first point is where the walk starts, just outside the front door. */",
+             "public final class LichWalkPlan {", "    private LichWalkPlan() {}", "",
+             "    public record Point(String name, int dx, int dy, int dz) {}", "",
+             "    public static final Map<String, List<Point>> POINTS = Map.of("]
+    ents = []
+    for var in sorted(LICH_POINTS):
+        pts, (bx, by, bz) = LICH_POINTS[var]
+        body = ",\n".join(f'            new Point("{n}", {x - bx}, {y - by}, {z - bz})' for n, x, y, z in pts)
+        ents.append(f'        "lich/{var}", List.of(\n{body})')
+    lines.append(",\n".join(ents) + ");")
+    lines.append("}")
+    path = os.path.join(root, "src/main/java/dev/twilightreckoning/world/LichWalkPlan.java")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("   wrote", path)
+
+
 def lich():
     m, roles = family_a("struct_a_lich")
     out = {}
     for var in ("A", "B", "C"):
         def build(var=var):
             w, _ = m.BUILDS[var]()
-            cx = m.C
-            return w, extras(chests=[("twilightforest:chests/tower_room", cx - 6, cx - 6, 140),
-                                     ("twilightforest:chests/tower_library", cx + 6, cx + 6, 140)])
+            LICH_POINTS[var.lower()] = (w._points, w._boss)
+            return w, lich_items(w._items)
         out[var.lower()] = {"build": build, "roles": roles, "centre": (m.C, m.C),
                             "shapes": {"glass:stairs": "minecraft:stone_brick_stairs"}}
     return out
