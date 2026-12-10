@@ -57,6 +57,8 @@ SPECIAL = {
     "cauldron": ("cauldron_top", "cauldron_side", None),
     "brewing_stand": ("brewing_stand_base", "brewing_stand", None),
     "dark_oak_fence": ("dark_oak_planks", "dark_oak_planks", None),
+    "chest": ("oak_planks", "oak_planks", (0.95, 0.78, 0.5)),
+    "cobweb": ("cobweb", "cobweb", (1.4, 1.4, 1.4)),
 }
 
 
@@ -182,7 +184,7 @@ def shape(mat):
         else:
             s[1, :, :] = True
         return s
-    if b == "candle":
+    if b in ("candle", "cobweb"):
         s[0, 0, 0] = True
         return s
     if b in ("soul_lantern", "lantern"):

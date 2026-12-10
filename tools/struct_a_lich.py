@@ -39,6 +39,10 @@ P = sc.Palette({
     "light": ("minecraft:lantern", "lantern", "stone_brick"),
     "yard": ("minecraft:grass_block", (("grass_block", 0.8), ("coarse_dirt", 0.12), ("moss_block", 0.08)), "stone_brick"),
     "spawner": ("twilightforest:lich_boss_spawner", "spawner", "stone_brick"),
+    # interior
+    "stair": ("minecraft:smooth_stone", "smooth_stone", "smooth_stone"),
+    "shelf": ("twilightforest:canopy_bookshelf", "bookshelf", "spruce"),
+    "table": ("minecraft:dark_oak_planks", "dark_oak_planks", "dark_oak"),
 })
 
 
@@ -157,7 +161,16 @@ def attach(w, M, face, along, h, y0, height, kind, gap=1):
         sc.hollow(w, cx + dx * (h + k), cx + dx * (h + k), y0 + 1, y0 + 2, cz + dz * (h + k), cz + dz * (h + k))
     if gap:
         box(w, cx + dx * (h + 1), cx + dx * (h + gap), y0, y0, cz + dz * (h + 1), cz + dz * (h + gap), P("floor"))
+    if hasattr(w, "_rooms"):
+        w._rooms.append({"cx": cx, "cz": cz, "h": h, "y0": y0, "hh": height, "to": (dx, dz),
+                         "tdoor": (cx + dx * (h + gap + 1), cz + dz * (h + gap + 1))})
     return cx, cz, top
+
+
+def snap(y0):
+    """a side room's floor moved to the nearest storey floor (G + 8k, ties go down) so its door opens level"""
+    k, r = divmod(y0 - G, 8)
+    return G + 8 * (k + (1 if r > 4 else 0))
 
 
 def fence_yard(w, R, gate_w=3, graves=12, seed=1):
@@ -257,6 +270,283 @@ def cams(M, H, yf, height, top, R):
     }
 
 
+# ------------------------------------------------------------------ interior
+MOBS = ("minecraft:skeleton", "minecraft:zombie", "minecraft:spider", "minecraft:cave_spider")
+FACE_OF = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}
+
+
+def interior(w, M, yf, avoid=None, seed=0):
+    """Storeys, a stair core and furnished rooms inside the main tower (half-size M) up to the boss floor at yf.
+
+    The core is a square helix two blocks wide round a solid newel, one lap per storey, climbing in half-block
+    steps (full blocks and bottom slabs, like the original tower's slab stairs). Every lap starts and ends on the
+    south side, where the storey's railing has a gap; the last lap comes up through a slot in the boss floor.
+    Containers, spawners and lecterns are listed in w._items for the exporter (loot tables, mobs, facings);
+    w._points names the places the walk check must reach."""
+    w._items, w._points = {}, []
+    if avoid is None:
+        avoid = np.zeros_like(w.XX, bool)
+    dx, dz = w.XX - C, w.ZZ - C
+    cheb = np.maximum(np.abs(dx), np.abs(dz))
+    inside = (cheb <= M - 1) & ~avoid
+    floors = list(range(G + 8, yf - 1, 8))
+    if yf + 1 - (floors[-1] + 1) < 6:   # too short a last lap: the top storey runs up to the boss floor
+        floors.pop()
+    rooms = getattr(w, "_rooms", [])
+    for y in range(G + 3, yf):
+        w.clear(y, inside)
+    for f in floors:
+        w.layer(f, inside & (cheb >= 5), P("floor"))
+    # newel
+    for y in range(G + 3, yf):
+        w.layer(y, cheb <= 2, P("wall"))
+        w.layer(y, (np.abs(dx) == 2) & (np.abs(dz) == 2), P("pillar"))
+    # helix
+    levels = [G + 3] + [f + 1 for f in floors] + [yf + 1]
+    slot = []
+    for r in (3, 4):
+        ring = ring_cells(r)
+        n = len(ring)
+        for k in range(len(levels) - 1):
+            a, b = levels[k], levels[k + 1]
+            for i, (ox, oz) in enumerate(ring):
+                q = round((a + (b - a) * i / n) * 2) / 2
+                x, z = C + ox, C + oz
+                if q == int(q):
+                    w.put(x, int(q) - 1, z, P("stair"))
+                else:
+                    w.put(x, int(q), z, P.slab("stair"))
+                if k == len(levels) - 2 and q > yf - 1.8 and q < yf + 0.5:
+                    slot.append((x, z))
+    for x, z in slot:
+        w.put(x, yf, z, "air")
+    # railings round the well, open on the south where the laps start and end
+    gap = (np.abs(dx) <= 2) & (dz == 5)
+    for f in floors:
+        w.layer(f + 1, inside & (cheb == 5) & ~gap, P("fence_bar"))
+    # storeys
+    themes = ("library", "store", "alchemy", "spawner")
+    tops = floors + [yf]
+    stand = [G + 2] + floors
+    for k, f in enumerate(stand):
+        doors = [r["tdoor"] for r in rooms if r["y0"] == f]
+        if k == 0:
+            doors.append((C, C + M - 1))
+        theme = "foyer" if k == 0 else themes[(k - 1) % 4]
+        furnish_storey(w, M, f, tops[k], theme, doors, inside, cheb, seed=seed * 31 + k)
+        w._points.append(("entrance" if k == 0 else f"storey_{k}", C, f + 1, C - 6 if k else C + M - 2))
+    for i, r in enumerate(rooms):
+        furnish_room(w, r, ("library", "potion", "store", "spawner")[(i + seed) % 4], i)
+        w._points.append((f"room_{i}", r["cx"], r["y0"] + 1, r["cz"]))
+    w._points.append(("boss_room", C + 6, yf + 1, C))
+    w._boss = (C, yf + 2, C)
+    # the mob in each spawner, worked out here so the pictures and the export agree
+    for i, (pos, it) in enumerate(sorted((p, it) for p, it in w._items.items() if it[0] == "spawner")):
+        w._items[pos] = ("spawner", MOBS[i % len(MOBS)])
+    w._points.insert(0, ("door", C, G + 3, C + M))
+
+
+def ring_cells(r):
+    """the cells at Chebyshev radius r, in order from due south round through east (seen from above)"""
+    out = [(0, r)]
+    x, z = 0, r
+    for _ in range(8 * r - 1):
+        if z == r and x < r:
+            x += 1
+        elif x == r and z > -r:
+            z -= 1
+        elif z == -r and x > -r:
+            x -= 1
+        elif x == -r and z < r:
+            z += 1
+        else:
+            x += 1
+        out.append((x, z))
+    return out
+
+
+def _item(w, x, y, z, token, item):
+    w.put(x, y, z, token)
+    w._items[(x, y, z)] = item
+
+
+def _wall_side(ox, oz, R):
+    """the inward normal of a wall-row cell at Chebyshev radius R and the offset along that wall"""
+    if abs(ox) == R:
+        return (-int(np.sign(ox)), 0), oz
+    return (0, -int(np.sign(oz))), ox
+
+
+def furnish_storey(w, M, f, top, theme, doors, inside, cheb, seed=0):
+    y = f + 1
+    R = M - 1
+    isle = M - 3
+    keep = np.zeros_like(inside)
+    for (x, z) in doors:
+        ox, oz = x - C, z - C
+        (nx, nz), _ = _wall_side(ox, oz, max(abs(ox), abs(oz)))
+        # a lane three wide from the door straight in to the walkway round the railing
+        if nx:
+            keep |= (np.abs(w.ZZ - z) <= 1) & (np.abs(w.XX - C) >= 6)
+        else:
+            keep |= (np.abs(w.XX - x) <= 1) & (np.abs(w.ZZ - C) >= 6)
+        keep &= ~((cheb < 6))
+    if theme == "foyer":   # the front door lane is five wide
+        keep |= (np.abs(w.XX - C) <= 3) & (w.ZZ - C >= 6)
+    ok = inside & ~keep
+    cells = [(int(x), int(z)) for x, z in np.argwhere(ok & (cheb == R))]
+    cells.sort(key=lambda c: (np.arctan2(c[0] - C, c[1] - C)))
+    chests = {"library": ["twilightforest:chests/tower_library"], "store": ["twilightforest:chests/tower_room",
+              "twilightforest:chests/tower_jars"], "alchemy": ["twilightforest:chests/tower_potion"],
+              "spawner": ["twilightforest:chests/tower_room"], "foyer": ["twilightforest:chests/tower_foyer"]}[theme]
+    n = len(cells)
+    chest_at = {cells[((i * n) // len(chests) + n // 7) % n]: t for i, t in enumerate(chests)} if n else {}
+    for i, (x, z) in enumerate(cells):
+        (nx, nz), along = _wall_side(x - C, z - C, R)
+        facing = FACE_OF[(nx, nz)]
+        h = sc.bk.hsh(x, f, z, seed)
+        corner = abs(x - C) == R and abs(z - C) == R
+        if (x, z) in chest_at:
+            _item(w, x, y, z, "chest", ("chest", chest_at[(x, z)], facing))
+            continue
+        if theme == "library":
+            if along == 0:
+                _item(w, x, y, z, "lectern", ("lectern", facing))
+            else:
+                w.put(x, y, z, P("shelf"))
+                w.put(x, y + 1, z, P("shelf"))
+                if h < 0.2:
+                    w.put(x, y + 2, z, "candle")
+        elif theme == "store":
+            if h < 0.45 or corner:
+                loot = "twilightforest:chests/tower_room" if h < 0.06 else None
+                _item(w, x, y, z, "barrel", ("barrel", loot, "up"))
+                if h < 0.15:
+                    _item(w, x, y + 1, z, "barrel", ("barrel", None, "up"))
+        elif theme == "alchemy":
+            if along % 4 == 0:
+                w.put(x, y, z, "cauldron")
+            elif along % 4 == 2 and not corner:
+                w.put(x, y, z, P.slab("table", "top"))
+                w.put(x, y + 1, z, "brewing_stand")
+            else:
+                w.put(x, y, z, P("shelf"))
+                if h < 0.4:
+                    w.put(x, y + 1, z, "candle")
+        elif theme == "spawner":
+            if corner or h < 0.12:
+                _item(w, x, y, z, "barrel", ("barrel", None, "up"))
+        elif theme == "foyer":
+            if corner or h < 0.15:
+                _item(w, x, y, z, "barrel", ("barrel", None, "up"))
+                if h < 0.06:
+                    w.put(x, y + 1, z, "candle")
+        if corner and theme in ("spawner", "store", "library"):
+            for yy in (top - 2, top - 1):
+                w.put(x, yy, z, "cobweb")
+    # islands: short tables (or stands) one row in from the aisle along the walls
+    spawned = False
+    for face in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for seg in ((-6, -5, -4), (4, 5, 6)):
+            for j, a in enumerate(seg):
+                if face[0]:
+                    x, z = C + face[0] * isle, C + a
+                else:
+                    x, z = C + a, C + face[1] * isle
+                if not ok[x, z]:
+                    continue
+                facing = FACE_OF[(-face[0], -face[1])]
+                if theme == "spawner":
+                    if not spawned and face == (0, -1) and j == 1:
+                        _item(w, x, y, z, "spawner", ("spawner", None))
+                        spawned = True
+                    elif sc.bk.hsh(x, f, z, seed + 1) < 0.3:
+                        w.put(x, y + 1, z, "cobweb")
+                    continue
+                if theme == "foyer":
+                    continue
+                if theme == "library" and j == 1 and face[0] and seg[0] < 0:
+                    _item(w, x, y, z, "lectern", ("lectern", facing))
+                    continue
+                w.put(x, y, z, P.slab("table", "top"))
+                if theme == "alchemy" and j == 1:
+                    w.put(x, y + 1, z, "brewing_stand")
+                elif j != 1 and sc.bk.hsh(x, f, z, seed + 2) < 0.5:
+                    w.put(x, y + 1, z, "candle")
+    # light: lanterns hanging from the ceiling (the spawner storeys stay dark)
+    if theme != "spawner":
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                x, z = C + sx * 8, C + sz * 8
+                if inside[x, z]:
+                    w.put(x, top - 1, z, P("light"))
+    else:
+        for sx in (-1, 1):
+            x, z = C + sx * isle, C
+            if ok[x, z] and w.get(x, y, z) in (None, "air"):
+                w.put(x, y, z, "candle")
+
+
+def furnish_room(w, r, theme, idx):
+    cx, cz, h, y0, hh = r["cx"], r["cz"], r["h"], r["y0"], r["hh"]
+    tx, tz = r["to"]
+    y = y0 + 1
+    R = h - 1
+    door = (cx + tx * R, cz + tz * R)
+    back = (cx - tx * R, cz - tz * R)
+    for yy in range(y0 + 1, y0 + hh):   # the lantern hangs higher, out of the way
+        w.put(cx, yy, cz, "air")
+    if theme != "spawner":
+        w.put(cx, y0 + 3, cz, P("light"))
+        for yy in range(y0 + 4, y0 + hh):
+            w.put(cx, yy, cz, "chain_link")
+    facing_back = FACE_OF[(tx, tz)]
+    loot = {"library": "twilightforest:chests/tower_library", "potion": "twilightforest:chests/tower_potion",
+            "store": "twilightforest:chests/tower_room", "spawner": "twilightforest:chests/tower_room"}[theme]
+    ring = [(cx + ox, cz + oz) for ox, oz in ring_cells(R)] if R > 0 else []
+    if theme == "spawner":
+        _item(w, back[0], y, back[1], "spawner", ("spawner", None))
+        side = (back[0] + tz, back[1] + tx)
+        _item(w, side[0], y, side[1], "chest", ("chest", loot, facing_back))
+    else:
+        _item(w, back[0], y, back[1], "chest", ("chest", loot, facing_back))
+    for (x, z) in ring:
+        if max(abs(x - door[0]), abs(z - door[1])) <= 1 or (x, z) in w._items or (x, z, y) in w._items \
+                or (x, y, z) in w._items:
+            continue
+        ox, oz = x - cx, z - cz
+        (nx, nz), along = _wall_side(ox, oz, R)
+        facing = FACE_OF[(nx, nz)]
+        hv = sc.bk.hsh(x, y0, z, idx + 3)
+        corner = abs(ox) == R and abs(oz) == R
+        if theme == "library":
+            if not corner and hv < 0.12 and R > 1:
+                _item(w, x, y, z, "lectern", ("lectern", facing))
+            else:
+                w.put(x, y, z, P("shelf"))
+                w.put(x, y + 1, z, P("shelf"))
+                if hv > 0.8:
+                    w.put(x, y + 2, z, "candle")
+        elif theme == "potion":
+            if corner:
+                w.put(x, y, z, "cauldron")
+            else:
+                w.put(x, y, z, P.slab("table", "top"))
+                w.put(x, y + 1, z, "brewing_stand" if hv < 0.35 else "candle" if hv < 0.6 else "air")
+        elif theme == "store":
+            if hv > 0.6 and not corner:
+                continue
+            _item(w, x, y, z, "barrel", ("barrel", "twilightforest:chests/tower_room" if hv < 0.1 else None, "up"))
+            if hv < 0.3:
+                _item(w, x, y + 1, z, "barrel", ("barrel", None, "up"))
+        elif theme == "spawner":
+            if corner:
+                for yy in (y0 + hh - 2, y0 + hh - 1):
+                    w.put(x, yy, z, "cobweb")
+            elif hv < 0.25:
+                w.put(x, y, z, "candle")
+
+
 # ------------------------------------------------------------------ O: the original, rough, old size
 def build_O():
     M, H = 8, 10
@@ -289,17 +579,21 @@ def build_A():
              ("s", 7, 4, G + 28, 8, "pointed"), ("e", 6, 5, G + 40, 9, "curved"), ("w", -6, 3, G + 48, 7, "pointed"),
              ("n", 6, 4, G + 54, 8, "pointed"), ("s", -7, 3, G + 50, 7, "pyramid"), ("e", -6, 3, G + 58, 6, "pointed"),
              ("s", 2, 2, G + 64, 5, "pointed")]
-    tops = []
+    w._rooms = []
     for face, along, h, y0, hh, kind in rooms:
-        tops.append(attach(w, M, face, along, h, y0, hh, kind))
-    # an outrigger room on canopy bridges, like the original's
-    ox, oz = C + M + 20, C - 12
-    side_room(w, ox, oz, 4, G + 28, 8, "pointed")
-    for y in range(G + 1, G + 22):
+        attach(w, M, face, along, h, snap(y0), hh, kind)
+    # an outrigger room on canopy bridges, like the original's, with a door from the tower out onto the bridge
+    ox, oz, oy = C + M + 20, C - 12, G + 32
+    side_room(w, ox, oz, 4, oy, 8, "pointed")
+    for y in range(G + 1, oy - 6):
         w.put(ox, y, oz, P("bridge_post"))
-    bridge(w, (C + M + 1, oz), (ox - 5, oz), G + 28)
+    bridge(w, (C + M + 1, oz), (ox - 5, oz), oy)
+    sc.hollow(w, C + M, C + M, oy + 1, oy + 2, oz, oz)
+    sc.hollow(w, ox - 4, ox - 4, oy + 1, oy + 2, oz, oz)
+    w._rooms.append({"cx": ox, "cz": oz, "h": 4, "y0": oy, "hh": 8, "to": (-1, 0), "tdoor": (C + M - 1, oz)})
     yf = top_body + 1
     top = boss_hall(w, H, yf, 11, M, kind="pointed", alcoves="daises")
+    interior(w, M, yf, seed=5)
     w.forest(70, avoid=sqm(w, C, C, R + 8) | w.rect(C - 10, C + 10, C, C + R + 40))
     return w, cams(M, H, yf, 11, top, R)
 
@@ -321,8 +615,9 @@ def build_B():
             roof(w, tx, tz, 3, top_body + 13, "pointed")
     rooms = [("e", 0, 4, G + 20, 8, "pyramid"), ("w", 0, 3, G + 28, 7, "pointed"), ("n", 0, 4, G + 36, 8, "pointed"),
              ("s", 3, 4, G + 30, 8, "pyramid"), ("e", 2, 3, G + 44, 7, "pointed")]
+    w._rooms = []
     for face, along, h, y0, hh, kind in rooms:
-        attach(w, M, face, along, h, y0, hh, kind)
+        attach(w, M, face, along, h, snap(y0), hh, kind)
     yf = top_body + 1
     top = boss_hall(w, H, yf, 11, M, kind="pyramid", alcoves="daises")
     # turrets poke up through the hall corners: re-draw their tops over the hall walls
@@ -331,6 +626,11 @@ def build_B():
             tx, tz = C + sx * (H - 1), C + sz * (H - 1)
             square_tower(w, tx, tz, 3, yf + 1, yf + 15, bands=16)
             roof(w, tx, tz, 3, yf + 16, "pointed")
+    turrets = np.zeros_like(w.XX, bool)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            turrets |= sqm(w, C + sx * (M + 1), C + sz * (M + 1), 3)
+    interior(w, M, yf, avoid=turrets, seed=7)
     w.forest(70, avoid=sqm(w, C, C, R + 8) | w.rect(C - 10, C + 10, C, C + R + 40))
     return w, cams(M, H, yf, 11, top, R)
 
@@ -346,7 +646,8 @@ def build_C():
     foyer(w, M, 12, door_h=8)
     # a ring of hanging rooms on all faces at two heights, joined by canopy bridges round the tower
     rings = []
-    for y0, h, kind in ((G + 24, 3, "pointed"), (G + 42, 4, "curved")):
+    w._rooms = []
+    for y0, h, kind in ((G + 24, 3, "pointed"), (snap(G + 42), 4, "curved")):
         for face in "nesw":
             for along in (-7, 7):
                 if face == "s" and y0 < G + 30 and along < 0:
@@ -364,11 +665,105 @@ def build_C():
                     bridge(w, (xx, cz), (xr, cz), y0)
     yf = top_body + 1
     top = boss_hall(w, H, yf, 12, M, kind="curved", alcoves="bays")
+    interior(w, M, yf, seed=9)
     w.forest(70, avoid=sqm(w, C, C, R + 8) | w.rect(C - 10, C + 10, C, C + R + 40))
     return w, cams(M, H, yf, 12, top, R)
 
 
 BUILDS = {"O": build_O, "A": build_A, "B": build_B, "C": build_C}
 
+
+# ------------------------------------------------------------------ walk check (offline twin of the game self-test)
+def collision_top(name):
+    """height of a block's collision box top (None: walk through it). Works on drawn and exported names."""
+    if name is None or name in ("air", "cobweb", "@air") or "fire" in name:
+        return None
+    if name.startswith("L:"):
+        return 0.5 if name.endswith(":bottom") else 1.0
+    if "candle" in name:
+        return 0.4
+    if name.startswith("W:") or "fence" in name or "bars" in name:
+        return 1.5
+    return 1.0
+
+
+def walk(names, start, rise=0.6, drop=3.5):
+    """breadth-first walk over standing spots. names(x, y, z) -> block name or None. Returns {(x, z): [feet...]}"""
+    def top(x, y, z):
+        return collision_top(names(x, y, z))
+
+    def feet(x, y, z):
+        c = top(x, y, z)
+        if c is not None and c <= 0.5:
+            f = y + c
+        elif c is None and top(x, y - 1, z) == 1.0:
+            f = y
+        else:
+            return None
+        for yy in range(y + 1 if c is not None else y + 1, int(f + 1.8) + 1):
+            if top(x, yy, z) is not None:
+                return None
+        return f
+    sx, sy, sz = start
+    f0 = feet(sx, sy, sz)
+    if f0 is None:
+        raise SystemExit(f"no standing spot at the start {start}")
+    seen = {(sx, sz, f0)}
+    todo = [(sx, sz, f0)]
+    while todo:
+        x, z, f = todo.pop()
+        for ddx, ddz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, nz = x + ddx, z + ddz
+            fy = int(f)
+            for y in range(fy + 1, fy - 5, -1):
+                g = feet(nx, y, nz)
+                if g is not None and f - drop <= g <= f + rise:
+                    if (nx, nz, g) not in seen:
+                        seen.add((nx, nz, g))
+                        todo.append((nx, nz, g))
+                    break
+                c = top(nx, y, nz)
+                if c is not None and c > 0.5:
+                    break
+    out = {}
+    for x, z, f in seen:
+        out.setdefault((x, z), []).append(f)
+    return out
+
+
+def walk_report(w):
+    mats = w.mats
+    W = w.W
+
+    def names(x, y, z):
+        if 0 <= x < W.shape[0] and 0 <= y < W.shape[1] and 0 <= z < W.shape[2]:
+            v = W[x, y, z]
+            return None if v == 0 else mats[v]
+        return None
+    pts = w._points
+    reach = walk(names, pts[0][1:])
+    miss = []
+    for name, x, y, z in pts:
+        if not any(abs(f - y) <= 0.6 for f in reach.get((x, z), [])):
+            miss.append(name)
+    kinds = {}
+    reachable = 0
+    for (x, y, z), it in w._items.items():
+        kinds[it[0]] = kinds.get(it[0], 0) + 1
+        if it[0] in ("chest", "barrel") and any(abs(f - y) <= 1.0 for d in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                                                for f in reach.get((x + d[0], z + d[1]), [])):
+            reachable += 1
+    loot = sum(1 for it in w._items.values() if it[0] in ("chest", "barrel") and it[1])
+    stuck = [k for k, it in w._items.items() if it[0] in ("chest", "barrel") and it[1] and not any(
+        abs(f - k[1]) <= 1.0 for d in ((1, 0), (-1, 0), (0, 1), (0, -1)) for f in reach.get((k[0] + d[0], k[2] + d[1]), []))]
+    return {"points": len(pts), "missed": miss, "items": kinds, "loot_containers": loot,
+            "containers_reachable": reachable, "loot_unreachable": stuck}
+
+
 if __name__ == "__main__":
-    sc.run("lich_tower", BUILDS, sys.argv[1:])
+    if "--walk" in sys.argv:
+        for v in [a for a in sys.argv[1:] if a in "ABC"] or ["A", "B", "C"]:
+            w, _ = BUILDS[v]()
+            print(v, walk_report(w), flush=True)
+    else:
+        sc.run("lich_tower", BUILDS, sys.argv[1:])

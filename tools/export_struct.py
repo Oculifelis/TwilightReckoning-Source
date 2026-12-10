@@ -405,6 +405,8 @@ def main():
         for var, spec in variants.items():
             export_variant(name, var, spec, layouts, used)
         write_palette(name, next(iter(variants.values())))
+        if name == "lich":
+            sf.write_lich_plan(ROOT)
     write_java(layouts)
 
 

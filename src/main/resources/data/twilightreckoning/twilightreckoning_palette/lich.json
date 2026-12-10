@@ -67,6 +67,18 @@
     "spawner": {
       "default": "twilightforest:lich_boss_spawner",
       "blocks": []
+    },
+    "stair": {
+      "default": "minecraft:smooth_stone",
+      "blocks": []
+    },
+    "shelf": {
+      "default": "twilightforest:canopy_bookshelf",
+      "blocks": []
+    },
+    "table": {
+      "default": "minecraft:dark_oak_planks",
+      "blocks": []
     }
   }
 }
