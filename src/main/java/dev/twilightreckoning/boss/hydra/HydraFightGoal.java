@@ -969,6 +969,13 @@ public final class HydraFightGoal extends Goal {
             bodyAng = pick == BodyAct.TAIL ? fa + Math.PI : fa;
             stat("start_" + pick.name().toLowerCase());
             boss.playSound(pick == BodyAct.RING ? SoundEvents.FIRECHARGE_USE : SoundEvents.EVOKER_PREPARE_ATTACK, 2.0f, 0.5f);
+            // Show the red area on the pick tick so the full wind-up is warned, not wind-up minus the first redraw gap.
+            if (pick != BodyAct.RING) {
+                double half = Math.toRadians(pick == BodyAct.TAIL ? n("tail_half_degrees", 70) : n("stomp_half_degrees", 60));
+                double rIn = pick == BodyAct.TAIL ? n("tail_inner", 2.0) : 0;
+                double rOut = pick == BodyAct.TAIL ? n("tail_radius", 13.0) : n("stomp_radius", 9.0);
+                Telegraph.sector(level, c, bodyAng - half, bodyAng + half, rIn, rOut, Telegraph.WARN);
+            }
             return;
         }
         bodyT++;
