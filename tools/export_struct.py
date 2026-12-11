@@ -174,6 +174,9 @@ def state(ctx, g, x, y, z):
         return f"minecraft:{n[7:]}_leaves", {"distance": "1", "persistent": "true", "waterlogged": "false"}
     if n.startswith("log_"):
         return f"minecraft:{n[4:]}_log", {"axis": axis_of(g, x, y, z, n)}
+    if n.startswith("candle_"):   # candle_<colour>_<count>: a lit cluster
+        _, col, cnt = n.split("_")
+        return f"minecraft:{col}_candle", {"candles": cnt, "lit": "true", "waterlogged": "false"}
     bid = ctx.base_id(n)
     if bid.endswith("_leaves"):
         return bid, {"distance": "1", "persistent": "true", "waterlogged": "false"}
@@ -396,7 +399,7 @@ def export_variant(name, var, spec, layouts, used_ids):
         try:
             if n.startswith(("S:", "L:", "W:", "B:", "N:", "P:", "leaves_", "log_")):
                 continue
-            used_ids.add(ctx.base_id(n))
+            used_ids.add(f"minecraft:{n.split('_')[1]}_candle" if n.startswith("candle_") else ctx.base_id(n))
         except KeyError:
             pass
     unknown = sorted(i for i in used_ids if i not in KNOWN and i != "minecraft:air")
