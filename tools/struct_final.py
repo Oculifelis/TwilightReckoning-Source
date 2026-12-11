@@ -208,8 +208,16 @@ def naga():
         for _ in range(4):
             x, z = int(w.rng.integers(C - half + 6, C + half - 6)), int(w.rng.integers(C - half + 6, C - ah - 4))
             w.tree_dark(x, z)
+        m.dress(w, half, corners)
         drop_loose(w, lambda n: n.startswith(("leaves_", "log_")))
-        return w, extras(spawner=("twilightforest:naga_boss_spawner", C, C, G + 6))
+        boss, inside = extras(spawner=("twilightforest:naga_boss_spawner", C, C, G + 6)), lich_items(w._items)
+
+        def both(w_, V, g):
+            out = boss(w_, V, g)
+            out.update(inside(w_, V, g))
+            out.update({k: (bid, props, None) for k, (bid, props) in w._props.items()})
+            return out
+        return w, both
 
     return {"a": {"build": build, "roles": roles, "centre": (C, C),
                   "shapes": {"moss:slab": "minecraft:moss_carpet", "border:slab": "minecraft:mossy_stone_brick_slab",
