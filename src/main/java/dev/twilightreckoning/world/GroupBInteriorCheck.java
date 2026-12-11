@@ -178,6 +178,21 @@ final class GroupBInteriorCheck {
                 unreachable.add(cp.subtract(centre));
             }
         }
+        TwilightReckoning.LOG.info("STRUCTGEN {} walk start {} feet={} centre={}", target, new BlockPos(sx, 0, sz), f0, centre);
+        if (!missed.isEmpty()) {
+            around(level, target, "walk start", new BlockPos(sx, (int) Math.floor(f0), sz), reached);
+        }
+        int shown = 0;
+        for (GroupBInteriorPlan.Point pt : plan.points()) {
+            if (missed.contains(pt.name()) && shown++ < 3) {
+                around(level, target, "missed " + pt.name(), centre.offset(pt.dx(), pt.dy(), pt.dz()), reached);
+            }
+        }
+        for (BlockPos u : unreachable) {
+            if (shown++ < 6) {
+                around(level, target, "unreachable chest", centre.offset(u), reached);
+            }
+        }
         out.check(target + "_walk_reaches_all", missed.isEmpty(), "variant=" + variant + " points=" + plan.points().size()
                 + " missed=" + missed + " standing_spots=" + seen.size());
         out.check(target + "_loot_reachable", unreachable.isEmpty(), "chests next to the walk="
@@ -223,6 +238,23 @@ final class GroupBInteriorCheck {
         }
         out.check(target + "_block_states_valid", files > 0 && bad.isEmpty(),
                 "files=" + files + " states=" + states + " bad=" + bad.stream().distinct().limit(10).toList());
+    }
+
+    /** Logs the blocks and walked heights around a place the walk missed, to show what stands in the way. */
+    private static void around(ServerLevel level, String target, String what, BlockPos at, Map<Long, List<Double>> reached) {
+        StringBuilder sb = new StringBuilder();
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                sb.append(" [").append(dx).append(',').append(dz).append(" walked=")
+                        .append(reached.getOrDefault(ChunkPos.pack(at.getX() + dx, at.getZ() + dz), List.of()));
+                for (int dy = -1; dy <= 2; dy++) {
+                    BlockState st = level.getBlockState(at.offset(dx, dy, dz));
+                    sb.append(' ').append(dy).append('=').append(BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath());
+                }
+                sb.append(']');
+            }
+        }
+        TwilightReckoning.LOG.info("STRUCTGEN {} {} at {}:{}", target, what, at, sb);
     }
 
     private static double collisionTop(ServerLevel level, BlockPos p) {
