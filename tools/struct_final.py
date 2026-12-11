@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import blockout_kit as bk  # noqa: E402
 import export_struct as ex  # noqa: E402
+import struct_b_rooms as rooms  # noqa: E402
 
 VOID = ex.VOID
 
@@ -330,7 +331,9 @@ def hydra():
         drop_loose(w, lambda n: n.startswith(("leaves_", "log_")) or "leaves" in n)
         to_roles_later = m.ROLES
         ex.to_roles(w, to_roles_later)
-        return w, extras(spawner=("twilightforest:hydra_boss_spawner", C, C, G + 12))
+        rooms.hydra(w, C, G)
+        return w, rooms.extras_with_items("hydra/b", extras(spawner=("twilightforest:hydra_boss_spawner", C, C, G + 12)),
+                                          (3, 6))
 
     return {"b": {"build": build, "roles": roles, "centre": (C, C)}}
 
@@ -344,8 +347,10 @@ def stronghold():
                   "trim": "minecraft:polished_deepslate", "floor": "twilightforest:underbrick_floor",
                   "floor_alt": "minecraft:stone_bricks", "floor_inlay": "minecraft:smooth_stone",
                   "metal": "twilightforest:knightmetal_block", "shield": "twilightforest:stronghold_shield",
-                  "step": "minecraft:stone_bricks"})
+                  "step": "minecraft:stone_bricks", "fence": "twilightforest:dark_fence"})
     halls = {"A": C - 26, "B": C - 28, "C": C - 27}
+    hall_boxes = {"A": (C - 42, C - 10, C - 16, C + 16, F, C - 26), "B": (C - 46, C - 10, C - 19, C + 19, F - 5, C - 28),
+                  "C": (C - 42, C - 12, C - 15, C + 15, F, C - 27)}
     out = {}
     for var in ("A", "B", "C"):
         def build(var=var):
@@ -356,15 +361,13 @@ def stronghold():
             for y in range(F + 1, F + 6):
                 for z in range(C - 2, C + 3):
                     w.put(px - 2, y, z, "shield_plug")
+            rooms.stronghold_shell(w, m, hall_boxes[var])
             ex.to_roles(w, m.ROLES)
             hx = halls[var]
-            ax = m.AX
-            return w, extras(spawner=("twilightforest:knight_phantom_boss_spawner", hx, C, F + 12),
-                             chests=[("twilightforest:chests/stronghold_cache", ax - 1, C - 23, F + 4),
-                                     ("twilightforest:chests/stronghold_room", ax + 5, C - 23, F + 4),
-                                     ("twilightforest:chests/stronghold_cache", hx + 4, C + 6, F + 12),
-                                     ("twilightforest:chests/stronghold_room", hx - 4, C - 6, F + 12)],
-                             shields=True, pedestal=(px, F + 1, C - 2))
+            rooms.stronghold(w, m, var.lower(), hall_boxes[var])
+            return w, rooms.extras_with_items(f"stronghold/{var.lower()}", extras(
+                spawner=("twilightforest:knight_phantom_boss_spawner", hx, C, F + 12),
+                shields=True, pedestal=(px, F + 1, C - 2)), (6, 9))
         out[var.lower()] = {"build": build, "roles": roles, "centre": (C, C), "bury": False,
                             "shapes": {"shield:stairs": "minecraft:stone_brick_stairs"},
                             "mix": {"wall": [{"block": "twilightforest:underbrick", "weight": 7},
@@ -390,10 +393,9 @@ def darktower():
         ex.to_roles(w, m.ROLES)
         G = int(w.H[C - HALF:C + HALF + 1, C - HALF:C + HALF + 1].max()) + 1
         cf = G + 81
-        return w, extras(spawner=("twilightforest:ur_ghast_boss_spawner", C + 4, C + 4, cf + 4),
-                         chests=[("twilightforest:chests/darktower_cache", C - HALF + 4, C - HALF + 4, G + 6),
-                                 ("twilightforest:chests/darktower_cache", C + HALF - 4, C - HALF + 4, G + 6),
-                                 ("twilightforest:chests/darktower_cache", C - HALF + 4, C + HALF - 4, G + 6)])
+        rooms.darktower(w, G)
+        return w, rooms.extras_with_items("darktower/a", extras(
+            spawner=("twilightforest:ur_ghast_boss_spawner", C + 4, C + 4, cf + 4)), (10, 14))
 
     return {"a": {"build": build, "roles": roles, "centre": (C, C),
                   "shapes": {"wall:stairs": "twilightforest:dark_stairs", "wall:slab": "twilightforest:dark_slab",
@@ -409,7 +411,8 @@ def thorn():
     def build():
         w, _ = m.build_A()
         ex.to_roles(w, m.ROLES)
-        return w, None
+        rooms.thorn(w, m.C, m.R)
+        return w, rooms.extras_with_items("thorn/a", None, (3, 4))
 
     return {"a": {"build": build, "roles": roles, "centre": (m.C, m.C)}}
 
