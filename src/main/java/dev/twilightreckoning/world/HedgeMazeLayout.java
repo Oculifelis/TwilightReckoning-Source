@@ -10,7 +10,7 @@ import net.minecraft.util.RandomSource;
  * tests can check thousands of mazes without a world. A square maze of one-thick hedges and three-wide corridors
  * (made by a recursive backtracker with a share of extra walls knocked out, so there are loops), two straight
  * avenues crossing at the centre, a sunken garden round the Keeper's altar, a low garden wall with four gates and a
- * gazebo in each corner. Chests, spawners and small garden nooks sit in dead ends; each gazebo is furnished.
+ * gazebo in each corner. Chests and spawners sit in dead ends.
  */
 public final class HedgeMazeLayout {
     public static final int PITCH = 4;
@@ -32,17 +32,6 @@ public final class HedgeMazeLayout {
     public static final byte SPAWNER = 15;
     public static final byte ALTAR = 16;
     public static final byte POST = 17;
-    /** A dressed dead end: a bench, planter, lamp post, fallen log or bird bath at its centre. */
-    public static final byte NOOK = 18;
-    /** Gazebo furniture. */
-    public static final byte DECOR = 19;
-    /** The loot chest a gazebo keeps. */
-    public static final byte GAZEBO_CHEST = 20;
-    /** Gazebo themes, one each per maze, in the order the corners are listed. */
-    public static final int PICNIC = 0;
-    public static final int POTTING = 1;
-    public static final int READING = 2;
-    public static final int BIRDBATH = 3;
 
     public static final double LOOPS = 0.12;
     public static final int CLEAR_R = 12;
@@ -245,7 +234,7 @@ public final class HedgeMazeLayout {
             for (int sz = -1; sz <= 1; sz += 2) {
                 int gx = wh + sx * (wh - 3);
                 int gz = wh + sz * (wh - 3);
-                gazebos.add(new int[] {gx, gz, sx, sz});
+                gazebos.add(new int[] {gx, gz});
                 for (int dx = -4; dx <= 4; dx++) {
                     for (int dz = -4; dz <= 4; dz++) {
                         byte c = at(gx + dx, gz + dz);
@@ -318,13 +307,11 @@ public final class HedgeMazeLayout {
                 }
                 deadEnds++;
                 ends.add(new int[] {x, z});
-                if (r < 0.15) {
+                if (r < 0.55) {
                     set(x, z, CHEST);
                     chest = true;
-                } else if (r < 0.38) {
+                } else if (r < 0.80) {
                     set(x, z, SPAWNER);
-                } else if (r < 0.88) {
-                    set(x, z, NOOK);
                 }
             }
         }
@@ -365,30 +352,6 @@ public final class HedgeMazeLayout {
                 }
             }
         }
-        // gazebo furniture, set against the two garden walls so the floor stays one open room
-        for (int t = 0; t < gazebos.size(); t++) {
-            int[] gz = gazebos.get(t);
-            for (int[] c : gazeboCells(t)) {
-                int x = gz[0] + c[0] * gz[2];
-                int z = gz[1] + c[1] * gz[3];
-                if (at(x, z) == GAZEBO) {
-                    set(x, z, (byte) c[2]);
-                }
-            }
-        }
-    }
-
-    /**
-     * Furniture cells of gazebo theme {@code t} as {u, v, code}: u and v run from the maze side (-3) to the garden
-     * wall (+3), so u = 2 is the row against one wall and v = 2 the row against the other.
-     */
-    public static int[][] gazeboCells(int theme) {
-        return switch (theme) {
-            case PICNIC -> new int[][] {{0, 0, DECOR}, {-1, 0, DECOR}, {1, 0, DECOR}, {2, 2, GAZEBO_CHEST}, {2, -1, DECOR}};
-            case POTTING -> new int[][] {{2, -1, DECOR}, {2, 0, DECOR}, {2, 1, DECOR}, {2, 2, DECOR}, {1, 2, DECOR}, {0, 2, DECOR}};
-            case READING -> new int[][] {{2, -1, DECOR}, {2, 0, DECOR}, {2, 1, DECOR}, {2, 2, GAZEBO_CHEST}, {0, 0, DECOR}, {-1, 2, DECOR}};
-            default -> new int[][] {{0, 0, DECOR}, {2, 0, DECOR}, {0, 2, DECOR}};
-        };
     }
 
     private boolean openNext(int i, int k) {

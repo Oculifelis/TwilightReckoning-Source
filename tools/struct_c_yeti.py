@@ -31,12 +31,6 @@ ROLES = {
     "hazard_drift": ("minecraft:powder_snow", "powder_snow"),
     "path": ("minecraft:packed_ice", (("snow_block", 0.7), ("packed_ice", 0.3))),
     "spawner": ("twilightforest:alpha_yeti_boss_spawner", "spawner"),
-    # den furnishings
-    "fur": ("twilightforest:arctic_fur_block", "tf_arctic_fur_block"),
-    "jar": ("twilightforest:firefly_jar", "tf_firefly_jar"),
-    "bones": ("minecraft:bone_block", "bone_block"),
-    "skull_candle": ("twilightforest:skeleton_skull_candle", "skeleton_skull"),
-    "planks": ("twilightforest:twilight_oak_planks", "tf_twilight_oak_planks"),
 }
 
 
@@ -100,14 +94,12 @@ def icicles(w, cx, cy, cz, rx, ry, rz, floor, spacing=3.5, keep_out=None, seed=0
         row += 1
 
 
-def stalagmites(w, cx, cz, rx, rz, floor, rmin=0.78, n=40, seed=0, skip=None):
+def stalagmites(w, cx, cz, rx, rz, floor, rmin=0.78, n=40, seed=0):
     """ice spikes standing round the edge of the floor (the wall the charge crashes into)"""
     for i in range(n):
         a = 2 * math.pi * (i + hsh(i, seed, 1) * 0.6) / n
         k = rmin + (0.98 - rmin) * hsh(i, seed, 2)
         x, z = cx + math.cos(a) * rx * k, cz + math.sin(a) * rz * k
-        if skip is not None and skip(x, z):
-            continue
         sc.spike_up(w, int(x), int(z), floor + 1, int(3 + 6 * hsh(i, seed, 3)), thick=hsh(i, seed, 4) < 0.6)
 
 
@@ -161,113 +153,6 @@ def spruces(w, n, avoid, seed=0):
 
 def spawner(w, x, y, z):
     w.put(x, y, z, R("spawner"))
-
-
-# ------------------------------------------------------------------ lived-in dens (option C)
-DENS = {"camp": math.pi / 6, "larder": math.pi / 6 + 2 * math.pi / 3, "hoard": math.pi / 6 + 4 * math.pi / 3}
-
-
-def _face(dx, dz):
-    if abs(dx) >= abs(dz):
-        return "east" if dx > 0 else "west"
-    return "south" if dz > 0 else "north"
-
-
-def den_axis_skip(cx, cz, r0=18, r1=38, half=4.5):
-    def skip(x, z):
-        for a in DENS.values():
-            u = (math.cos(a), math.sin(a))
-            t = (x - cx) * u[0] + (z - cz) * u[1]
-            d = abs(-(x - cx) * u[1] + (z - cz) * u[0])
-            if r0 <= t <= r1 and d < half:
-                return True
-        return False
-    return skip
-
-
-def dens(w, cx, cz, F, rd):
-    """three alcoves become lived-in nooks: a lost expedition's frozen camp, the yetis' larder and their hoard"""
-    sc.interior_start(w)
-    f = F + 1
-
-    def frame(a):
-        u = (math.cos(a), math.sin(a))
-        v = (-u[1], u[0])
-        dx, dz = cx + u[0] * rd, cz + u[1] * rd
-
-        def at(r, t):
-            return int(round(dx + u[0] * r + v[0] * t)), int(round(dz + u[1] * r + v[1] * t))
-        return at, u, v
-
-    def free(x, y, z):
-        return w.get(x, y, z) == "air" and w.get(x, y - 1, z) not in (None, "air")
-
-    def place(x, y, z, token):
-        if free(x, y, z):
-            w.put(x, y, z, token)
-            return True
-        return False
-
-    def chest_at(at, u, r, t, table, wood):
-        x, z = at(r, t)
-        while not free(x, f, z) and r > -2:
-            r -= 0.5
-            x, z = at(r, t)
-        sc.loot(w, x, f, z, table, _face(-u[0], -u[1]), wood)
-
-    def rack_at(at, r, t, toward):
-        x, z = at(r, t)
-        if free(x, f, z):
-            tx, tz = toward
-            sc.deco(w, x, f, z, "dark_oak_fence", "twilightforest:spruce_drying_rack", {"facing": _face(tx - x, tz - z)})
-
-    # the frozen camp: bedrolls of fur round a campfire, the explorers' kit chests, racks of drying furs
-    at, u, v = frame(DENS["camp"])
-    mid = at(0, 0)
-    x, z = at(0.5, 0)
-    sc.deco(w, x, f, z, "campfire", "minecraft:campfire",
-            {"facing": _face(-u[0], -u[1]), "lit": "true", "signal_fire": "false", "waterlogged": "false"})
-    for (r, t) in ((2, -2), (2.5, -2.5), (2, 2), (2.5, 2.5)):
-        place(*at(r, t)[:1], f, at(r, t)[1], "white_carpet")
-    chest_at(at, u, 3.5, -1, "camp_tent", "twilight_oak")
-    chest_at(at, u, 3.5, 1, "camp_pot", "twilight_oak")
-    chest_at(at, u, 1.5, -3.5, "camp_armor_rack", "twilight_oak")
-    for t in (2, 3):
-        rack_at(at, 2.5 - t, 3.5, mid)
-    x, z = at(1.5, 3.5)
-    if place(x, f, z, R("planks")):
-        w.put(x, f + 1, z, R("jar"))
-
-    # the larder: meat racks, a cauldron of stew, a gnawed bone heap
-    at, u, v = frame(DENS["larder"])
-    mid = at(0, 0)
-    chest_at(at, u, 3.5, 0, "camp_drying_rack", "dark")
-    chest_at(at, u, 2, 3, "just_bones", "dark")
-    for t in (-2, -1, 1, 2):
-        rack_at(at, 3.5, t, mid)
-    place(*at(1.5, -3)[:1], f, at(1.5, -3)[1], "cauldron")
-    for (r, t, h) in ((0, -3.5, 2), (-1, -3.5, 1), (0.5, 3.5, 1)):
-        x, z = at(r, t)
-        for y in range(f, f + h):
-            place(x, y, z, R("bones"))
-    x, z = at(-0.5, 3.5)
-    place(x, f, z, R("jar"))
-
-    # the hoard: bones heaped round the yetis' takings, skull candles burning on them
-    at, u, v = frame(DENS["hoard"])
-    chest_at(at, u, 3.5, -1, "hill_2", "dark")
-    chest_at(at, u, 2.5, 2.5, "just_bones", "dark")
-    for (r, t, h) in ((3.5, 1, 2), (3, 0, 1), (2, -3, 2), (1, -3.5, 1), (0, 3.5, 1), (3.5, -2.5, 1)):
-        x, z = at(r, t)
-        for y in range(f, f + h):
-            place(x, y, z, R("bones"))
-    for (r, t) in ((3.5, 1), (2, -3), (0, 3.5)):
-        x, z = at(r, t)
-        y = f
-        while w.get(x, y, z) not in ("air", None):
-            y += 1
-        if w.get(x, y, z) == "air":
-            w.put(x, y, z, R("skull_candle"))
 
 
 # ------------------------------------------------------------------ A: Great Hollow Hill
@@ -369,7 +254,7 @@ def build_C():
         a = 2 * math.pi * i / 12
         x, z = int(C + math.cos(a) * 9), int(C + math.sin(a) * 9)
         sc.icicle(w, x, z, ceiling_y(C, F, C, RR, RY, RR, x, z) + 1, 10, thick=True)
-    stalagmites(w, C, C, RR, RR, F, n=36, seed=4, rmin=0.82, skip=den_axis_skip(C, C))
+    stalagmites(w, C, C, RR, RR, F, n=36, seed=4, rmin=0.82)
     spawner(w, C, F + 1, C)
     # three arched mouths
     for a in (math.pi / 2, math.pi / 2 + 2.2, math.pi / 2 - 2.2):
@@ -379,12 +264,6 @@ def build_C():
     avoid = (np.hypot(w.XX - C, w.ZZ - C) < 42) | ((np.abs(w.XX - C) < 6) & (w.ZZ > C))
     avoid = avoid | ((np.abs(w.XX - C) < 22) & (w.ZZ > C + 20))
     spruces(w, 70, avoid, seed=3)
-    dens(w, C, C, F, RR + 3)
-    w._boss = (C, F + 1, C)
-    sc.point(w, "south_tunnel", C, F + 1, C + 40)
-    sc.point(w, "cave_floor", C + 5, F + 1, C)
-    for n, a in DENS.items():
-        sc.point(w, n, int(round(C + math.cos(a) * (RR + 2))), F + 1, int(round(C + math.sin(a) * (RR + 2))))
     info = {"cams": {
         "overview": {"eye": (C - 90, G + 60, C + 105), "target": (C, G + 16, C), "fov": 55, "fog": 400},
         "arena": {"eye": (C - 4, F + 32, C + 76), "target": (C, F + 4, C - 4), "fov": 62,

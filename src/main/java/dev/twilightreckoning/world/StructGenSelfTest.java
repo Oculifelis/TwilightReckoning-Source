@@ -245,13 +245,6 @@ public final class StructGenSelfTest {
             checkLichBlockStates(level);
             checkLichWalk(level); // before checkRevamp, which takes the boss spawner away when it sets the boss off
         }
-        InteriorChecksA.run(level, target.name(), start, StructGenSelfTest::check); // before checkRevamp sets the boss off
-        if (GroupBInteriorCheck.covers(target.name())) {
-            GroupBInteriorCheck.run(level, start, target.name(), StructGenSelfTest::check); // before checkRevamp sets the boss off
-        }
-        if (List.of("yeti_cave", "aurora_palace", "sunken_bog_ruin").contains(target.name())) {
-            InteriorChecksC.run(level, start, target.name(), target.palette(), StructGenSelfTest::check, StructGenSelfTest::log);
-        }
         if (target.palette() != null) {
             checkRevamp(level, target, counts);
         }
@@ -469,7 +462,7 @@ public final class StructGenSelfTest {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
                 for (int y = box.minY(); y <= box.maxY(); y++) {
                     var st = level.getBlockState(p.set(x, y, z));
-                    if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) {
+                    if (st.is(net.minecraft.world.level.block.Blocks.CHEST)) {
                         chests++;
                     } else if (st.is(net.minecraft.world.level.block.Blocks.SPAWNER)) {
                         spawners++;
@@ -479,9 +472,8 @@ public final class StructGenSelfTest {
                 }
             }
         }
-        int planChests = l.count(HedgeMazeLayout.CHEST) + l.count(HedgeMazeLayout.GAZEBO_CHEST);
-        check("hedge_maze_loot_and_spawners", chests == planChests && spawners == l.count(HedgeMazeLayout.SPAWNER)
-                && chests > 0, "chests=" + chests + "/" + planChests + " spawners=" + spawners + "/"
+        check("hedge_maze_loot_and_spawners", chests == l.count(HedgeMazeLayout.CHEST) && spawners == l.count(HedgeMazeLayout.SPAWNER)
+                && chests > 0, "chests=" + chests + "/" + l.count(HedgeMazeLayout.CHEST) + " spawners=" + spawners + "/"
                 + l.count(HedgeMazeLayout.SPAWNER) + " lanterns=" + lanterns);
     }
 
