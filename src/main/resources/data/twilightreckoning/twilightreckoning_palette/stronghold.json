@@ -96,10 +96,6 @@
     "post": {
       "default": "minecraft:stripped_spruce_log",
       "blocks": []
-    },
-    "fence": {
-      "default": "twilightforest:dark_fence",
-      "blocks": []
     }
   }
 }

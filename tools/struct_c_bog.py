@@ -34,12 +34,6 @@ ROLES = {
     "log": ("minecraft:mangrove_log", "log_mangrove"),
     "leaves": ("minecraft:mangrove_leaves", "leaves_mangrove"),
     "spawner": ("minecraft:air", "air"),
-    # tower nook furnishings
-    "jar": ("twilightforest:mason_jar", "tf_mason_jar"),
-    "skull_candle": ("twilightforest:skeleton_skull_candle", "skeleton_skull"),
-    "zombie_candle": ("twilightforest:zombie_skull_candle", "skeleton_skull"),
-    "bones": ("minecraft:bone_block", "bone_block"),
-    "planks": ("minecraft:mangrove_planks", "mangrove_planks"),
 }
 
 
@@ -119,98 +113,7 @@ def moss_drape(w, mask, y, salt):
     xs, zs = np.nonzero(mask)
     for x, z in zip(xs, zs):
         if hsh(x, y, z, salt) < 0.25 and w.get(x, y + 1, z) in (None, "air", "water")                 and w.get(x, y, z) not in (None, "air", "water"):   # only on something to lie on
-            w.put(x, y + 1, z, "moss_carpet")
-
-
-def tower_nooks(w, FY):
-    """the four broken corner towers, each a nook someone used: the cloister well, a crypt, a hermit's corner,
-    and the bone heap the bog keeps giving back"""
-    sc.interior_start(w)
-    f = FY + 1
-
-    def face(dx, dz):
-        if abs(dx) >= abs(dz):
-            return "east" if dx > 0 else "west"
-        return "south" if dz > 0 else "north"
-
-    def rack(x, z, toward):
-        sc.deco(w, x, f, z, "dark_oak_fence", "twilightforest:mangrove_drying_rack", {"facing": toward})
-
-    nooks = {(-1, 1): "well", (1, -1): "crypt", (1, 1): "hermit", (-1, -1): "bones"}
-    for (sx, sz), kind in nooks.items():
-        tx, tz = C + sx * 20, C + sz * 20
-        inner = w.rect(tx - 2, tx + 2, tz - 2, tz + 2)
-        pad(w, inner, FY)
-        for y in range(f, FY + 9):
-            w.clear(y, inner)
-        # doorways through the tower's two inner faces, back onto the cloister walk
-        for door in (w.rect(tx - sx * 3, tx - sx * 3, tz - 1, tz + 1), w.rect(tx - 1, tx + 1, tz - sz * 3, tz - sz * 3)):
-            pad(w, door, FY)
-            for y in range(f, f + 4):
-                w.clear(y, door)
-        # corners, far side, side cells (local frame: a = away along x, b = away along z)
-        def at(a, b):
-            return tx + sx * a, tz + sz * b
-        back = face(-sx, 0)   # chests face back into the cloister
-        if kind == "well":
-            for a in (-1, 0, 1):
-                for b in (-1, 0, 1):
-                    x, z = at(a, b)
-                    if a == 0 and b == 0:
-                        w.put(x, FY, z, R("water"))
-                        w.put(x, FY - 1, z, R("water"))
-                    else:
-                        w.put(x, f, z, one("trim", x, f, z))
-            for a in (-1, 1):   # posts and a crossbar with the rope still hanging
-                x, z = at(a, 0)
-                w.put(x, f + 1, z, "W:mossy_cobblestone")
-                w.put(x, f + 2, z, "W:mossy_cobblestone")
-            for a in (-1, 0, 1):
-                x, z = at(a, 0)
-                w.put(x, f + 3, z, "L:mangrove_planks:bottom")
-            x, z = at(0, 0)
-            sc.deco(w, x, f + 2, z, "iron_chain", "twilightforest:rope", {"y": "true"})
-            x, z = at(2, 2)
-            sc.loot(w, x, f, z, "well", back, "mangrove")
-            x, z = at(2, -2)
-            w.put(x, f, z, R("jar"))
-        elif kind == "crypt":
-            for b in (-2, 0, 2):   # three grave slabs along the far wall, a skull candle at each head
-                x, z = at(2, b)
-                w.put(x, f, z, "L:mossy_stone_bricks:bottom")
-                x, z = at(1, b)
-                w.put(x, f, z, R("skull_candle") if b else R("zombie_candle"))
-            x, z = at(2, 1)
-            sc.loot(w, x, f, z, "graveyard", back, "mangrove")
-            x, z = at(-1, 2)
-            w.put(x, f, z, R("bones"))
-        elif kind == "hermit":
-            x, z = at(2, 2)
-            sc.loot(w, x, f, z, "hut_junk", back, "mangrove")
-            x, z = at(2, -2)
-            sc.loot(w, x, f, z, "hut_junk", back, "mangrove")
-            x, z = at(2, 0)
-            w.put(x, f, z, "cauldron")
-            x, z = at(0, 2)   # a plank shelf of jars, clear of the chest's front
-            w.put(x, f, z, R("planks"))
-            w.put(x, f + 1, z, R("jar"))
-            x, z = at(-1, 2)
-            w.put(x, f, z, "L:mangrove_planks:top")
-            w.put(x, f + 1, z, R("jar"))
-            x, z = at(2, -1)
-            rack(x, z, back)
-            x, z = at(1, -2)
-            w.put(x, f, z, "brown_carpet")
-        else:
-            x, z = at(2, 2)
-            sc.loot(w, x, f, z, "just_bones", back, "mangrove")
-            for (a, b, h) in ((2, 1, 2), (2, 0, 1), (0, 2, 1), (2, -2, 1), (-1, 2, 1)):   # front cell (1, 2) stays clear
-                x, z = at(a, b)
-                for y in range(f, f + h):
-                    w.put(x, y, z, R("bones"))
-            x, z = at(2, 0)
-            w.put(x, f + 1, z, R("skull_candle"))
-    return nooks
+            w.put(x, y + 1, z, "L:moss_block:bottom")
 
 
 # ------------------------------------------------------------------ A: Sunken Cloister
@@ -271,12 +174,6 @@ def build_A():
                 for y in range(min(int(w.H[x, z]), G), G + 1):   # stones stand on the bog bottom
                     w.put(x, y, z, one("wall", x, y, z))
     moss_drape(w, w.rect(C - 20, C + 20, C - 20, C + 20), FY + 6, 68)
-    tower_nooks(w, FY)
-    w._boss = (C, FY + 1, C)
-    sc.point(w, "south_gate", C, FY + 1, C + 17)
-    sc.point(w, "court", C + 5, FY + 1, C + 5)
-    for n, (sx, sz) in (("well", (-1, 1)), ("crypt", (1, -1)), ("hermit", (1, 1)), ("bone_heap", (-1, -1))):
-        sc.point(w, n, C + sx * 18, FY + 1, C + sz * 18)
     info = {"cams": {
         "overview": {"eye": (C + 70, G + 46, C + 82), "target": (C, G + 2, C), "fov": 56, "fog": 260},
         "arena": {"eye": (C + 3, G + 22, C + 30), "target": (C, FY, C - 4), "fov": 66},

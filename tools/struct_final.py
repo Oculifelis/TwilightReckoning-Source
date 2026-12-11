@@ -9,7 +9,6 @@ file and BlueprintLayouts.java. A spec holds
     mix      role -> weighted block list shipped in the palette file (weathering mixes)
     centre   (x, z) of the structure centre in blockout coordinates
 """
-import json
 import math
 import os
 import sys
@@ -20,7 +19,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import blockout_kit as bk  # noqa: E402
 import export_struct as ex  # noqa: E402
-import struct_b_rooms as rooms  # noqa: E402
 
 VOID = ex.VOID
 
@@ -210,16 +208,8 @@ def naga():
         for _ in range(4):
             x, z = int(w.rng.integers(C - half + 6, C + half - 6)), int(w.rng.integers(C - half + 6, C - ah - 4))
             w.tree_dark(x, z)
-        m.dress(w, half, corners)
         drop_loose(w, lambda n: n.startswith(("leaves_", "log_")))
-        boss, inside = extras(spawner=("twilightforest:naga_boss_spawner", C, C, G + 6)), lich_items(w._items)
-
-        def both(w_, V, g):
-            out = boss(w_, V, g)
-            out.update(inside(w_, V, g))
-            out.update({k: (bid, props, None) for k, (bid, props) in w._props.items()})
-            return out
-        return w, both
+        return w, extras(spawner=("twilightforest:naga_boss_spawner", C, C, G + 6))
 
     return {"a": {"build": build, "roles": roles, "centre": (C, C),
                   "shapes": {"moss:slab": "minecraft:moss_carpet", "border:slab": "minecraft:mossy_stone_brick_slab",
@@ -340,9 +330,7 @@ def hydra():
         drop_loose(w, lambda n: n.startswith(("leaves_", "log_")) or "leaves" in n)
         to_roles_later = m.ROLES
         ex.to_roles(w, to_roles_later)
-        rooms.hydra(w, C, G)
-        return w, rooms.extras_with_items("hydra/b", extras(spawner=("twilightforest:hydra_boss_spawner", C, C, G + 12)),
-                                          (3, 6))
+        return w, extras(spawner=("twilightforest:hydra_boss_spawner", C, C, G + 12))
 
     return {"b": {"build": build, "roles": roles, "centre": (C, C)}}
 
@@ -356,10 +344,8 @@ def stronghold():
                   "trim": "minecraft:polished_deepslate", "floor": "twilightforest:underbrick_floor",
                   "floor_alt": "minecraft:stone_bricks", "floor_inlay": "minecraft:smooth_stone",
                   "metal": "twilightforest:knightmetal_block", "shield": "twilightforest:stronghold_shield",
-                  "step": "minecraft:stone_bricks", "fence": "twilightforest:dark_fence"})
+                  "step": "minecraft:stone_bricks"})
     halls = {"A": C - 26, "B": C - 28, "C": C - 27}
-    hall_boxes = {"A": (C - 42, C - 10, C - 16, C + 16, F, C - 26), "B": (C - 46, C - 10, C - 19, C + 19, F - 5, C - 28),
-                  "C": (C - 42, C - 12, C - 15, C + 15, F, C - 27)}
     out = {}
     for var in ("A", "B", "C"):
         def build(var=var):
@@ -370,13 +356,15 @@ def stronghold():
             for y in range(F + 1, F + 6):
                 for z in range(C - 2, C + 3):
                     w.put(px - 2, y, z, "shield_plug")
-            rooms.stronghold_shell(w, m, hall_boxes[var])
             ex.to_roles(w, m.ROLES)
             hx = halls[var]
-            rooms.stronghold(w, m, var.lower(), hall_boxes[var])
-            return w, rooms.extras_with_items(f"stronghold/{var.lower()}", extras(
-                spawner=("twilightforest:knight_phantom_boss_spawner", hx, C, F + 12),
-                shields=True, pedestal=(px, F + 1, C - 2)), (6, 9))
+            ax = m.AX
+            return w, extras(spawner=("twilightforest:knight_phantom_boss_spawner", hx, C, F + 12),
+                             chests=[("twilightforest:chests/stronghold_cache", ax - 1, C - 23, F + 4),
+                                     ("twilightforest:chests/stronghold_room", ax + 5, C - 23, F + 4),
+                                     ("twilightforest:chests/stronghold_cache", hx + 4, C + 6, F + 12),
+                                     ("twilightforest:chests/stronghold_room", hx - 4, C - 6, F + 12)],
+                             shields=True, pedestal=(px, F + 1, C - 2))
         out[var.lower()] = {"build": build, "roles": roles, "centre": (C, C), "bury": False,
                             "shapes": {"shield:stairs": "minecraft:stone_brick_stairs"},
                             "mix": {"wall": [{"block": "twilightforest:underbrick", "weight": 7},
@@ -402,9 +390,10 @@ def darktower():
         ex.to_roles(w, m.ROLES)
         G = int(w.H[C - HALF:C + HALF + 1, C - HALF:C + HALF + 1].max()) + 1
         cf = G + 81
-        rooms.darktower(w, G)
-        return w, rooms.extras_with_items("darktower/a", extras(
-            spawner=("twilightforest:ur_ghast_boss_spawner", C + 4, C + 4, cf + 4)), (10, 14))
+        return w, extras(spawner=("twilightforest:ur_ghast_boss_spawner", C + 4, C + 4, cf + 4),
+                         chests=[("twilightforest:chests/darktower_cache", C - HALF + 4, C - HALF + 4, G + 6),
+                                 ("twilightforest:chests/darktower_cache", C + HALF - 4, C - HALF + 4, G + 6),
+                                 ("twilightforest:chests/darktower_cache", C - HALF + 4, C + HALF - 4, G + 6)])
 
     return {"a": {"build": build, "roles": roles, "centre": (C, C),
                   "shapes": {"wall:stairs": "twilightforest:dark_stairs", "wall:slab": "twilightforest:dark_slab",
@@ -420,61 +409,9 @@ def thorn():
     def build():
         w, _ = m.build_A()
         ex.to_roles(w, m.ROLES)
-        rooms.thorn(w, m.C, m.R)
-        return w, rooms.extras_with_items("thorn/a", None, (3, 4))
+        return w, None
 
     return {"a": {"build": build, "roles": roles, "centre": (m.C, m.C)}}
-
-
-PLAN_C_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "interior_plan_c")
-
-
-def c_items(key, centre, base=None):
-    """option-C interiors: the blockout's TF loot chests and furnishings, merged over `base` (spawner extras);
-    also records the walk plan (offsets from the piece centre at the export's anchor height) for the self-test"""
-    cx, cz = centre
-
-    def fn(w, V, g):
-        out = base(w, V, g) if base else {}
-        for (x, y, z), it in w._items.items():
-            if it[0] == "chest":
-                out[(x, y, z)] = chest(it[1], x, y, z, it[2], it[3])
-            elif it[0] == "block":
-                out[(x, y, z)] = (it[1], dict(it[2]), None)
-        _, fp = ex.strip(w, w._T)
-        ay = int(np.median(w._H[fp]))
-        plan = {"points": [[n, x - cx, y - ay, z - cz] for n, x, y, z in w._points],
-                "chests": sum(1 for it in w._items.values() if it[0] == "chest")}
-        os.makedirs(PLAN_C_DIR, exist_ok=True)
-        with open(os.path.join(PLAN_C_DIR, key.replace("/", "_") + ".json"), "w", encoding="utf-8") as fh:
-            json.dump(plan, fh, indent=1)
-        write_plan_c()
-        return out
-    return fn
-
-
-def write_plan_c():
-    """InteriorPlanC.java: walk points (offsets from BlueprintPiece.centre()) and loot chest counts"""
-    import glob
-    NL = "\n"
-    ents = []
-    for f in sorted(glob.glob(os.path.join(PLAN_C_DIR, "*.json"))):
-        key = os.path.basename(f)[:-5].replace("_", "/", 1)
-        plan = json.load(open(f, encoding="utf-8"))
-        body = ("," + NL).join(f'                new Point("{n}", {x}, {y}, {z})' for n, x, y, z in plan["points"])
-        ents.append(f'        "{key}", new Plan({plan["chests"]}, List.of({NL}{body}))')
-    lines = ["package dev.twilightreckoning.world;", "", "import java.util.List;", "import java.util.Map;", "",
-             "/** Written by tools/struct_final.py from the Yeti Cave, Aurora Palace and Sunken Bog Ruin blockouts.",
-             " *  Offsets from the piece centre; the first point is where the walk starts. */",
-             "public final class InteriorPlanC {", "    private InteriorPlanC() {}", "",
-             "    public record Point(String name, int dx, int dy, int dz) {}", "",
-             "    public record Plan(int chests, List<Point> points) {}", "",
-             "    public static final Map<String, Plan> PLANS = Map.of(", ("," + NL).join(ents) + ");", "}"]
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    path = os.path.join(root, "src/main/java/dev/twilightreckoning/world/InteriorPlanC.java")
-    with open(path, "w", encoding="utf-8", newline=NL) as fh:
-        fh.write(NL.join(lines) + NL)
-    print("   wrote", path)
 
 
 def yeti():
@@ -482,7 +419,7 @@ def yeti():
 
     def build():
         w, _ = m.build_C()
-        return w, c_items("yeti/c", (m.C, m.C))
+        return w, None
     return {"c": {"build": build, "roles": roles, "centre": (m.C, m.C)}}
 
 
@@ -492,10 +429,11 @@ def aurora():
     def build():
         w, _ = m.build_A()
         C, HY = m.C, m.G + 45
-        return w, c_items("aurora/a", (C, C), extras(spawner=("twilightforest:snow_queen_boss_spawner", C, C, HY + 3)))
+        return w, extras(spawner=("twilightforest:snow_queen_boss_spawner", C, C, HY + 3),
+                         chests=[("twilightforest:chests/aurora_cache", C - 9, C, HY + 3),
+                                 ("twilightforest:chests/aurora_room", C + 9, C, HY + 3)])
     return {"a": {"build": build, "roles": roles, "centre": (m.C, m.C),
-                  "shapes": {"roof:stairs": "minecraft:quartz_stairs", "*:stairs": "minecraft:quartz_stairs",
-                             "wall:slab": "twilightforest:aurora_slab", "trim:slab": "minecraft:quartz_slab"}}}
+                  "shapes": {"roof:stairs": "minecraft:quartz_stairs", "*:stairs": "minecraft:quartz_stairs"}}}
 
 
 def bog():
@@ -503,7 +441,7 @@ def bog():
 
     def build():
         w, _ = m.build_A()
-        return w, c_items("bog/a", (m.C, m.C))
+        return w, None
     return {"a": {"build": build, "roles": roles, "centre": (m.C, m.C)}}
 
 
