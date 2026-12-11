@@ -245,6 +245,9 @@ public final class StructGenSelfTest {
             checkLichBlockStates(level);
             checkLichWalk(level); // before checkRevamp, which takes the boss spawner away when it sets the boss off
         }
+        if (List.of("yeti_cave", "aurora_palace", "sunken_bog_ruin").contains(target.name())) {
+            InteriorChecksC.run(level, start, target.name(), target.palette(), StructGenSelfTest::check, StructGenSelfTest::log);
+        }
         if (target.palette() != null) {
             checkRevamp(level, target, counts);
         }

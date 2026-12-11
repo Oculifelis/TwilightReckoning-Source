@@ -9,6 +9,7 @@ file and BlueprintLayouts.java. A spec holds
     mix      role -> weighted block list shipped in the palette file (weathering mixes)
     centre   (x, z) of the structure centre in blockout coordinates
 """
+import json
 import math
 import os
 import sys
@@ -414,12 +415,63 @@ def thorn():
     return {"a": {"build": build, "roles": roles, "centre": (m.C, m.C)}}
 
 
+PLAN_C_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "interior_plan_c")
+
+
+def c_items(key, centre, base=None):
+    """option-C interiors: the blockout's TF loot chests and furnishings, merged over `base` (spawner extras);
+    also records the walk plan (offsets from the piece centre at the export's anchor height) for the self-test"""
+    cx, cz = centre
+
+    def fn(w, V, g):
+        out = base(w, V, g) if base else {}
+        for (x, y, z), it in w._items.items():
+            if it[0] == "chest":
+                out[(x, y, z)] = chest(it[1], x, y, z, it[2], it[3])
+            elif it[0] == "block":
+                out[(x, y, z)] = (it[1], dict(it[2]), None)
+        _, fp = ex.strip(w, w._T)
+        ay = int(np.median(w._H[fp]))
+        plan = {"points": [[n, x - cx, y - ay, z - cz] for n, x, y, z in w._points],
+                "chests": sum(1 for it in w._items.values() if it[0] == "chest")}
+        os.makedirs(PLAN_C_DIR, exist_ok=True)
+        with open(os.path.join(PLAN_C_DIR, key.replace("/", "_") + ".json"), "w", encoding="utf-8") as fh:
+            json.dump(plan, fh, indent=1)
+        write_plan_c()
+        return out
+    return fn
+
+
+def write_plan_c():
+    """InteriorPlanC.java: walk points (offsets from BlueprintPiece.centre()) and loot chest counts"""
+    import glob
+    NL = "\n"
+    ents = []
+    for f in sorted(glob.glob(os.path.join(PLAN_C_DIR, "*.json"))):
+        key = os.path.basename(f)[:-5].replace("_", "/", 1)
+        plan = json.load(open(f, encoding="utf-8"))
+        body = ("," + NL).join(f'                new Point("{n}", {x}, {y}, {z})' for n, x, y, z in plan["points"])
+        ents.append(f'        "{key}", new Plan({plan["chests"]}, List.of({NL}{body}))')
+    lines = ["package dev.twilightreckoning.world;", "", "import java.util.List;", "import java.util.Map;", "",
+             "/** Written by tools/struct_final.py from the Yeti Cave, Aurora Palace and Sunken Bog Ruin blockouts.",
+             " *  Offsets from the piece centre; the first point is where the walk starts. */",
+             "public final class InteriorPlanC {", "    private InteriorPlanC() {}", "",
+             "    public record Point(String name, int dx, int dy, int dz) {}", "",
+             "    public record Plan(int chests, List<Point> points) {}", "",
+             "    public static final Map<String, Plan> PLANS = Map.of(", ("," + NL).join(ents) + ");", "}"]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, "src/main/java/dev/twilightreckoning/world/InteriorPlanC.java")
+    with open(path, "w", encoding="utf-8", newline=NL) as fh:
+        fh.write(NL.join(lines) + NL)
+    print("   wrote", path)
+
+
 def yeti():
     m, roles = family_c("struct_c_yeti", ("snow_world",))
 
     def build():
         w, _ = m.build_C()
-        return w, None
+        return w, c_items("yeti/c", (m.C, m.C))
     return {"c": {"build": build, "roles": roles, "centre": (m.C, m.C)}}
 
 
@@ -429,11 +481,10 @@ def aurora():
     def build():
         w, _ = m.build_A()
         C, HY = m.C, m.G + 45
-        return w, extras(spawner=("twilightforest:snow_queen_boss_spawner", C, C, HY + 3),
-                         chests=[("twilightforest:chests/aurora_cache", C - 9, C, HY + 3),
-                                 ("twilightforest:chests/aurora_room", C + 9, C, HY + 3)])
+        return w, c_items("aurora/a", (C, C), extras(spawner=("twilightforest:snow_queen_boss_spawner", C, C, HY + 3)))
     return {"a": {"build": build, "roles": roles, "centre": (m.C, m.C),
-                  "shapes": {"roof:stairs": "minecraft:quartz_stairs", "*:stairs": "minecraft:quartz_stairs"}}}
+                  "shapes": {"roof:stairs": "minecraft:quartz_stairs", "*:stairs": "minecraft:quartz_stairs",
+                             "wall:slab": "twilightforest:aurora_slab", "trim:slab": "minecraft:quartz_slab"}}}
 
 
 def bog():
@@ -441,7 +492,7 @@ def bog():
 
     def build():
         w, _ = m.build_A()
-        return w, None
+        return w, c_items("bog/a", (m.C, m.C))
     return {"a": {"build": build, "roles": roles, "centre": (m.C, m.C)}}
 
 

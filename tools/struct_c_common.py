@@ -295,3 +295,101 @@ def run(name, builders, roles, title, options, notes=""):
         sheet.paste(imgs["arena"].resize((half - 3, h2), Image.LANCZOS), (0, y))
         sheet.paste(imgs["entrance"].resize((half - 3, h2), Image.LANCZOS), (half + 3, y))
         sheet.save(os.path.join(out, f"{name}_{o}_sheet.png"), optimize=True)
+
+
+# ------------------------------------------------------------------ lived-in interiors (loot, decor, walk points)
+# The same item list the Lich Tower uses: w._items[(x, y, z)] = ("chest", table, facing, wood) for a Twilight Forest
+# loot chest, ("block", id, props) for a decor block that needs block properties; w._points are the places the
+# walk check (here and in the game self-test) must reach, the first one being where the walk starts.
+def interior_start(w):
+    if not hasattr(w, "_items"):
+        w._items, w._points = {}, []
+
+
+def item(w, x, y, z, token, it):
+    w.put(x, y, z, token)
+    w._items[(int(x), int(y), int(z))] = it
+
+
+def loot(w, x, y, z, table, facing, wood="twilight_oak"):
+    item(w, x, y, z, "chest", ("chest", "twilightforest:chests/" + table, facing, wood))
+
+
+def deco(w, x, y, z, token, bid, props=None):
+    """a block placed with properties in game; token is what the offline renderer draws"""
+    item(w, x, y, z, token, ("block", bid, dict(props or {})))
+
+
+def point(w, name, x, y, z):
+    w._points.append((name, int(x), int(y), int(z)))
+
+
+def _base(role):
+    m = PAL[role]
+    return m if isinstance(m, str) else m[0][0]
+
+
+def slab(role, half="bottom"):
+    return f"L:{_base(role)}:{half}"
+
+
+def stair(role, facing, half="bottom"):
+    return f"S:{_base(role)}:{facing}:{half}"
+
+
+def hollow(w, x0, x1, z0, z1, y0, y1):
+    for y in range(y0, y1 + 1):
+        w.clear(y, w.rect(x0, x1, z0, z1))
+
+
+def ramp(w, steps, f0, full_role, slab_role, fill=True):
+    """a slab-and-block stair a player walks up without jumping: steps[j] are the cells of step j, each half a
+    block above the last, from a floor whose top block is at y f0; solid under every step"""
+    for j, cells in enumerate(steps):
+        s = f0 + 1 + (j + 1) * 0.5
+        for x, z in cells:
+            top = int(s) if s % 1 else int(s) - 1
+            for y in range(f0 + 1, top) if fill else ():
+                w.put(x, y, z, one(full_role, x, y, z))
+            w.put(x, top, z, slab(slab_role) if s % 1 else one(full_role, x, top, z))
+            for y in range(top + 1, top + 3):
+                if w.get(x, y, z) not in (None, "air"):
+                    w.put(x, y, z, "air")
+
+
+FLUIDS = ("water", "@water", "lava", "@lava", "powder_snow", "@hazard_drift")
+
+
+def collision_top(name):
+    """height of a block's collision box top in its cell (None: walk through it)"""
+    if name in FLUIDS:
+        return None
+    import struct_a_lich as L
+    return L.collision_top(name)
+
+
+def walk_report(w):
+    import struct_a_lich as L
+    mats, W = w.mats, w.W
+
+    over = {k: ("chest" if it[0] == "chest" else it[1].split(":")[-1]) for k, it in w._items.items()}
+
+    def names(x, y, z):
+        if (x, y, z) in over:
+            return over[(x, y, z)]
+        if 0 <= x < W.shape[0] and 0 <= y < W.shape[1] and 0 <= z < W.shape[2]:
+            v = W[x, y, z]
+            n = None if v == 0 else mats[v]
+            return None if n in FLUIDS else n
+        return None
+    pts = w._points
+    reach = L.walk(names, pts[0][1:])
+    miss = [n for n, x, y, z in pts if not any(abs(f - y) <= 0.6 for f in reach.get((x, z), []))]
+    chests = [k for k, it in w._items.items() if it[0] == "chest"]
+    stuck = [k for k in chests if not any(abs(f - k[1]) <= 1.0 for d in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                                          for f in reach.get((k[0] + d[0], k[2] + d[1]), []))]
+    tables = {}
+    for k in chests:
+        t = w._items[k][1].split("/")[-1]
+        tables[t] = tables.get(t, 0) + 1
+    return {"points": len(pts), "missed": miss, "chests": len(chests), "tables": tables, "chests_unreachable": stuck}

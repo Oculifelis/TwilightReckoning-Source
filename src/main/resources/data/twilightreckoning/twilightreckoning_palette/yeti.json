@@ -27,6 +27,26 @@
     "spawner": {
       "default": "twilightforest:alpha_yeti_boss_spawner",
       "blocks": []
+    },
+    "fur": {
+      "default": "twilightforest:arctic_fur_block",
+      "blocks": []
+    },
+    "jar": {
+      "default": "twilightforest:firefly_jar",
+      "blocks": []
+    },
+    "bones": {
+      "default": "minecraft:bone_block",
+      "blocks": []
+    },
+    "skull_candle": {
+      "default": "twilightforest:skeleton_skull_candle",
+      "blocks": []
+    },
+    "planks": {
+      "default": "twilightforest:twilight_oak_planks",
+      "blocks": []
     }
   }
 }
