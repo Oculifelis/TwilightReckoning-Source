@@ -98,6 +98,10 @@ public final class BlueprintStructure extends ControlledSpawningStructure {
     @Override
     protected StructurePiece getFirstPiece(GenerationContext context, RandomSource random, ChunkPos chunk, int x, int y, int z) {
         List<BlueprintLayouts.Tile> tiles = BlueprintLayouts.VARIANTS.get(variantAt(context.seed(), x, z));
+        // Deep variants (the strongholds reach 33 to 39 blocks below their centre) are lifted on low ground so their
+        // lowest layer, with the boss room floor and spawner, stays above the bottom of the world.
+        int lowest = tiles.stream().mapToInt(BlueprintLayouts.Tile::dy).min().orElse(0);
+        y = Math.max(y, context.heightAccessor().getMinY() + 1 - lowest);
         return new BlueprintPiece(context.structureTemplateManager(), tiles.getFirst(), new BlockPos(x, y, z));
     }
 
