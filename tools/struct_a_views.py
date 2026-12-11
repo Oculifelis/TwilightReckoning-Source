@@ -233,8 +233,17 @@ def overview(w, box, out, tag, small, eye_off=(0.55, 0.62, 0.95)):
     _save(im, out, f"{tag}_overview.png")
 
 
-def plan(w, items, box, out, tag, small):
+def plan(w, items, box, out, tag, small, roofless=False):
     x0, x1, y0, y1, z0, z1 = box
+    if roofless:
+        # covered halls: cut the plan just above the loot so the floor shows
+        cut = min(it[2] for it in items if it[0] == "chest") + 4
+        saved = w.W.copy()
+        w.W[:, cut:, :] = w.mats.index("air")
+        # a plan needs no lighting; lamps under a cut roof only wash the floor out
+        for nm in w.mats:
+            if nm in ("wall_torch", "torch", "jack_o_lantern", "lantern") or nm.startswith("candle"):
+                w.W[w.W == w.mats.index(nm)] = w.mats.index("air")
     span = max(x1 - x0, z1 - z0)
     G_ = vd.DetailGrid(w, res=2 if span > 60 else 4, box=box)
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
@@ -244,6 +253,8 @@ def plan(w, items, box, out, tag, small):
     W, H = (520, 520) if small else (1300, 1300)
     im = vd.render(G_, cam, W, H, amb=0.8, interior_floor=0.55, fog=4000, exposure=1.1, sun=(-0.3, 0.9, 0.25),
                    ss=1 if small else 2)
+    if roofless:
+        w.W = saved
     _marks(im, items, cam)
     _save(im, out, f"{tag}_plan.png")
 
@@ -266,10 +277,14 @@ def inside(w, items, out, tag, small, picks, eye_h=1.7, near=(4, 9), extra=1):
             continue
         _, tx, ty, tz = chests[idx]
         best = None
-        for dx in range(-near[1], near[1] + 1):
-            for dz in range(-near[1], near[1] + 1):
+        # tight corners get a second, closer try
+        for lo in (near[0], 2):
+            if best is not None:
+                break
+            for dx in range(-near[1], near[1] + 1):
+              for dz in range(-near[1], near[1] + 1):
                 d2 = dx * dx + dz * dz
-                if not near[0] ** 2 <= d2 <= near[1] ** 2:
+                if not lo ** 2 <= d2 <= near[1] ** 2:
                     continue
                 ex, ez = tx + dx, tz + dz
                 for ey in range(ty - 3, ty + 4):
@@ -279,7 +294,7 @@ def inside(w, items, out, tag, small, picks, eye_h=1.7, near=(4, 9), extra=1):
                 else:
                     continue
                 a = np.array((ex + 0.5, ey + eye_h, ez + 0.5))
-                b = np.array((tx + 0.5, ty + 0.6, tz + 0.5))
+                b = np.array((tx + 0.5, ty + (0.6 if lo == near[0] else 1.05), tz + 0.5))
                 ok = True
                 for t in np.linspace(0.05, 0.92, 40):
                     p = a + (b - a) * t
@@ -332,8 +347,13 @@ def main():
     if "overview" in only:
         overview(w, box, out, tag, small)
     if "plan" in only:
-        plan(w, items, box, out, tag, small)
+        plan(w, items, box, out, tag, small, roofless=(what == "labyrinth"))
     if "inside" in only:
+        if what == "labyrinth":
+            # the middle room is Twilight Forest's own; show the hall ring chests, outermost first
+            cx, cz = (box[0] + box[1]) / 2, (box[4] + box[5]) / 2
+            items = sorted(items, key=lambda it: -((it[1] - cx) ** 2 + (it[3] - cz) ** 2))
+            picks = [0, 1, 2] if "--picks" not in args else picks
         inside(w, items, out, tag, small, picks)
 
 
