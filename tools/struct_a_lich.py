@@ -382,7 +382,9 @@ def _core_stairs(w, yf, floors, inside, cheb, dx, dz):
                 else:
                     w.put(x, int(q), z, P.slab("stair"))
                     steps.append((r, k, i, x, int(q), z))
-                if k == len(levels) - 2 and q > yf - 1.8 and q < yf + 0.5:
+                # the slot runs back one step further: a player stepping up half a block from feet q is still half
+                # under the step behind, so that step needs head room for q + 0.5 too (playtest 2026-12-11)
+                if k == len(levels) - 2 and q > yf - 2.3 and q < yf + 0.5:
                     slot.append((x, z))
     for x, z in slot:
         w.put(x, yf, z, "air")
