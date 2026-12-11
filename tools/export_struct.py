@@ -164,6 +164,10 @@ def state(ctx, g, x, y, z):
         kind, side = n[2:].rsplit(":", 1)
         if kind.startswith("painting/"):
             return "minecraft:air", {}
+        if kind == "vine":   # side: the wall it hangs on; up when a solid block is overhead
+            p = {k: "true" if k == side else "false" for k, _ in SIDES}
+            p["up"] = "false" if thin(g.get(x, y + 1, z)) else "true"
+            return "minecraft:vine", p
         return f"minecraft:{kind}", {"facing": OPP[side], "half": "bottom", "open": "true", "powered": "false",
                                     "waterlogged": "false"}
     if n.startswith("leaves_"):
@@ -184,7 +188,17 @@ def state(ctx, g, x, y, z):
         return bid, {"hanging": "true" if hanging else "false", "waterlogged": "false"}
     if bid.endswith("_slab"):
         return bid, {"type": "bottom", "waterlogged": "false"}
-    if bid.endswith(("_fence", "wrought_iron_fence")):
+    if bid.endswith("glass_pane"):   # joins walls, other panes and bars beside it
+        p = {k: "true" if not thin(g.get(x + a, y, z + b)) or any(
+            t in (g.get(x + a, y, z + b) or "") for t in ("glass", "window", "bars", "B:")) else "false"
+            for k, (a, b) in SIDES}
+        p["waterlogged"] = "false"
+        return bid, p
+    if bid == "twilightforest:wrought_iron_fence":
+        # its sides (north_fence.., none/middle/bottom/top/full) and post hang on the fences above and below; the
+        # game works them out itself when the tile is placed (templates are placed with neighbour shape updates)
+        return bid, {"waterlogged": "false"}
+    if bid.endswith("_fence"):
         p = {k: "true" if not thin(g.get(x + a, y, z + b)) or "fence" in (g.get(x + a, y, z + b) or "") else "false"
              for k, (a, b) in SIDES}
         if bid.startswith("minecraft:"):
@@ -306,6 +320,40 @@ def write_template(path, ctx, V, g, origin, extras):
     return (ox, oy, oz), V.shape, len(blocks)
 
 
+def tile_origin(w, spec):
+    """the low corner of the tile grid export_variant will cut this built world into"""
+    V, fp = strip(w, w._T, bury=spec.get("bury", False))
+    drop_scraps(V, w.mats, int(np.median(w._H[fp])))
+    return np.argwhere(V != VOID).min(axis=0)
+
+
+BED_STEP = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}
+
+
+def split_beds(extras, lo):
+    """foot positions of beds whose two halves fall in different tiles"""
+    def tile(p):
+        return ((p[0] - lo[0]) // TX, (p[1] - lo[1]) // TY, (p[2] - lo[2]) // TZ)
+    out = []
+    for p, (bid, props, _) in extras.items():
+        if bid.endswith("_bed") and props.get("part") == "foot":
+            a, b = BED_STEP[props["facing"]]
+            if tile(p) != tile((p[0] + a, p[1], p[2] + b)):
+                out.append(p)
+    return out
+
+
+def keep_beds_whole(V, g, extras, lo, label):
+    """Tiles are placed one by one and the game drops a bed half whose other half is not there yet. Builders keep
+    beds inside one tile; one that is still cut by a tile edge is left out here rather than shipped broken."""
+    for p in split_beds(extras, lo):
+        a, b = BED_STEP[extras[p][1]["facing"]]
+        for c in (p, (p[0] + a, p[1], p[2] + b)):
+            extras.pop(c, None)
+            V[c] = 0
+        print(f"   {label}: bed at {p} cut by a tile edge, left out")
+
+
 def export_variant(name, var, spec, layouts, used_ids):
     w, extras_fn = spec["build"]()
     T = getattr(w, "_T", None)
@@ -329,6 +377,7 @@ def export_variant(name, var, spec, layouts, used_ids):
             os.remove(os.path.join(out_dir, f))
     nz = np.argwhere(V != VOID)
     lo, hi = nz.min(axis=0), nz.max(axis=0) + 1
+    keep_beds_whole(V, g, extras, lo, f"{name}/{var}")
     tiles = []
     for i, x0 in enumerate(range(lo[0], hi[0], TX)):
         for j, y0 in enumerate(range(lo[1], hi[1], TY)):

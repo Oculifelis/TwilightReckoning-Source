@@ -280,6 +280,8 @@ FACE_OF = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}
 # which interior the builders put in the main tower. "core" is the shipped one; the others are the options drawn
 # for the interior review (python tools/struct_a_lich.py --walk --interior atrium, or LICH_INTERIOR=atrium)
 INTERIOR = os.environ.get("LICH_INTERIOR", "core")
+# set by the exporter: (x, z of the tile grid's low corner, tile width, tile depth), so beds keep inside one tile
+BED_TILES = None
 
 
 def interior(w, M, yf, avoid=None, seed=0):
@@ -310,6 +312,18 @@ def _finish(w, M, yf, lanterns=True):
     for i, (pos, it) in enumerate(sorted((p, it) for p, it in w._items.items() if it[0] == "spawner")):
         w._items[pos] = ("spawner", MOBS[i % len(MOBS)])
     w._points.insert(0, ("door", C, G + 3, C + M))
+    # a bed half whose other half was cleared away goes too (the game would not keep half a bed)
+    step = {v: k for k, v in FACE_OF.items()}
+    for (x, y, z), it in list(w._items.items()):
+        if it[0] != "bed":
+            continue
+        a, b = step[it[2]]
+        if it[3] == "head":
+            a, b = -a, -b
+        other = w._items.get((x + a, y, z + b))
+        if w.get(x, y, z) != "red_bed" or not other or other[0] != "bed" or other[3] == it[3]:
+            w.put(x, y, z, "air")
+            del w._items[(x, y, z)]
     if lanterns and "candle" in w.mi:   # the options light with lanterns, not candles
         w.W[w.W == w.mi["candle"]] = w.m("lantern")
 
@@ -959,8 +973,12 @@ def _furnish_cell_room(w, cells, f, top, theme, opens, seed):
         for c, d in zip(free, free[1:]):
             if c in used or d in used or abs(c[0] - d[0]) + abs(c[1] - d[1]) != 1:
                 continue
-            for e in (c, d):
-                w.put(e[0], y, e[1], "red_bed")
+            if BED_TILES and any((c[i] - BED_TILES[i]) // BED_TILES[2 + i] != (d[i] - BED_TILES[i]) // BED_TILES[2 + i]
+                                 for i in (0, 1)):
+                continue   # both halves in one export tile, or the game drops the bed
+            facing = FACE_OF[(d[0] - c[0], d[1] - c[1])]   # foot on c, head on d
+            for e, part in ((c, "foot"), (d, "head")):
+                _item(w, e[0], y, e[1], "red_bed", ("bed", "minecraft:red_bed", facing, part))
                 used.add(e)
             break
     if theme == "cells":   # iron bars one row in from the outer wall, a spawner on the near side
@@ -1230,7 +1248,9 @@ def interior_ruin(w, M, yf, avoid=None, seed=0):
                 side = FACE_OF[(-nx, -nz)]
                 yy = top - 1
                 for _ in range(2 + int(hs(x, f, z, seed + 4) * 6)):
-                    if not _air(w, x, yy, z) or yy <= f:
+                    back = w.get(x - nx, yy, z - nz) or "air"   # a vine needs solid wall behind it, not a door or window
+                    if not _air(w, x, yy, z) or yy <= f or collision_top(back) != 1.0 or "glass" in back \
+                            or "window" in back:
                         break
                     w.put(x, yy, z, f"P:vine:{side}")
                     yy -= 1

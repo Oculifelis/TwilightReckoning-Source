@@ -238,6 +238,8 @@ def lich_items(items):
             elif kind == "barrel":
                 out[(x, y, z)] = ("minecraft:barrel", {"facing": it[2], "open": "false"},
                                   _loot("minecraft:barrel", it[1], x, y, z))
+            elif kind == "bed":
+                out[(x, y, z)] = (it[1], {"facing": it[2], "part": it[3], "occupied": "false"}, None)
             elif kind == "lectern":
                 out[(x, y, z)] = ("minecraft:lectern", {"facing": it[1], "has_book": "false", "powered": "false"}, None)
             elif kind == "spawner":
@@ -274,7 +276,15 @@ def lich():
     out = {}
     for var in ("A", "B", "C"):
         def build(var=var):
+            m.BED_TILES = None
             w, _ = m.BUILDS[var]()
+            beds = {p: (it[1], {"facing": it[2], "part": it[3]}, None) for p, it in w._items.items() if it[0] == "bed"}
+            if beds:   # a bed must not straddle two template tiles: build again with the tile grid known
+                lo = ex.tile_origin(w, out[var.lower()])
+                if ex.split_beds(beds, lo):
+                    m.BED_TILES = (int(lo[0]), int(lo[2]), ex.TX, ex.TZ)
+                    w, _ = m.BUILDS[var]()
+                    m.BED_TILES = None
             LICH_POINTS[var.lower()] = (w._points, w._boss)
             return w, lich_items(w._items)
         out[var.lower()] = {"build": build, "roles": roles, "centre": (m.C, m.C),
