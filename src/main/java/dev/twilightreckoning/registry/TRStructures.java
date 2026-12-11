@@ -7,6 +7,7 @@ import dev.twilightreckoning.world.LichTowerPiece;
 import dev.twilightreckoning.world.LichTowerStructure;
 import dev.twilightreckoning.world.PaletteProcessor;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
@@ -44,8 +45,13 @@ public final class TRStructures {
     public static final DeferredHolder<StructurePieceType, StructurePieceType> LABYRINTH_HALL =
         PIECES.register("labyrinth_hall", () -> (StructurePieceType.ContextlessType) dev.twilightreckoning.world.LabyrinthHallPiece::new);
 
+    public static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, TwilightReckoning.MOD_ID);
+    public static final DeferredHolder<Feature<?>, dev.twilightreckoning.world.ArenaSafeThornFeature> THORNS =
+        FEATURES.register("thorns", dev.twilightreckoning.world.ArenaSafeThornFeature::new);
+
     public static void register(IEventBus modBus) {
         TYPES.register(modBus);
+        FEATURES.register(modBus);
         PIECES.register(modBus);
         PROCESSORS.register(modBus);
     }
