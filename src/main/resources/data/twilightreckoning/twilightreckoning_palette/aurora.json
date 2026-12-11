@@ -39,6 +39,30 @@
     "spike_mid": {
       "default": "minecraft:ice",
       "blocks": []
+    },
+    "planks": {
+      "default": "twilightforest:canopy_planks",
+      "blocks": []
+    },
+    "books": {
+      "default": "twilightforest:canopy_bookshelf",
+      "blocks": []
+    },
+    "fur": {
+      "default": "twilightforest:arctic_fur_block",
+      "blocks": []
+    },
+    "carpet": {
+      "default": "twilightforest:coronation_carpet",
+      "blocks": []
+    },
+    "jar": {
+      "default": "twilightforest:firefly_jar",
+      "blocks": []
+    },
+    "brazier": {
+      "default": "twilightforest:brazier",
+      "blocks": []
     }
   }
 }

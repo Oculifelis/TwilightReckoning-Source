@@ -249,6 +249,9 @@ public final class StructGenSelfTest {
         if (GroupBInteriorCheck.covers(target.name())) {
             GroupBInteriorCheck.run(level, start, target.name(), StructGenSelfTest::check); // before checkRevamp sets the boss off
         }
+        if (List.of("yeti_cave", "aurora_palace", "sunken_bog_ruin").contains(target.name())) {
+            InteriorChecksC.run(level, start, target.name(), target.palette(), StructGenSelfTest::check, StructGenSelfTest::log);
+        }
         if (target.palette() != null) {
             checkRevamp(level, target, counts);
         }
