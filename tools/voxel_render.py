@@ -31,7 +31,8 @@ EMIT = {"candle": ((1.0, 0.72, 0.38), 0.85), "soul_lantern": ((0.45, 0.95, 1.0),
         "soul_fire": ((0.45, 0.95, 1.0), 1.0), "rune": ((0.45, 0.95, 1.0), 0.45),
         "lit_window": ((1.0, 0.75, 0.4), 0.30), "soul_window": ((0.45, 0.9, 1.0), 0.28),
         "rose_glass": ((0.9, 0.6, 1.0), 0.30), "phylactery": ((0.5, 1.0, 0.85), 1.0),
-        "soul_campfire": ((0.45, 0.95, 1.0), 0.9)}
+        "soul_campfire": ((0.45, 0.95, 1.0), 0.9), "tf_firefly_jar": ((0.75, 1.0, 0.45), 1.0),
+        "tf_violet_castle_rune_brick": ((0.8, 0.45, 1.0), 0.35)}
 
 # material name -> (top texture, side texture, tint or None)
 SPECIAL = {
@@ -57,13 +58,32 @@ SPECIAL = {
     "cauldron": ("cauldron_top", "cauldron_side", None),
     "brewing_stand": ("brewing_stand_base", "brewing_stand", None),
     "dark_oak_fence": ("dark_oak_planks", "dark_oak_planks", None),
-    "chest": ("oak_planks", "oak_planks", (0.95, 0.78, 0.5)),
+    "chest": ("tf_dark_planks", "tf_dark_planks", (1.15, 1.05, 0.95)),
+    "tf_canopy_bookshelf": ("tf_canopy_planks", "tf_canopy_bookshelf", None),
+    "tf_firefly_jar": ("tf_jar_top", "tf_jar_side", (1.1, 1.25, 0.8)),
+    "tf_mason_jar": ("tf_jar_top", "tf_jar_side", None),
+    "tf_violet_castle_rune_brick": ("tf_castle_brick", "tf_castle_brick", (1.0, 0.85, 1.25)),
     "cobweb": ("cobweb", "cobweb", (1.4, 1.4, 1.4)),
 }
 
 
+TF_JAR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "libs",
+                      "twilightforest-26.1.2-4.9.3817-universal.jar")
+_tfjar = None
+
+
 def _jar_img(name):
-    global _jar
+    """a texture from the game jar; a tf_ name reads the Twilight Forest jar instead"""
+    global _jar, _tfjar
+    if name.startswith("tf_"):
+        if _tfjar is None:
+            _tfjar = zipfile.ZipFile(TF_JAR)
+        try:
+            im = Image.open(_tfjar.open(f"assets/twilightforest/textures/block/{name[3:]}.png"))
+            im.load()
+            return im
+        except KeyError:
+            return None
     if _jar is None:
         _jar = zipfile.ZipFile(JAR)
     try:
@@ -184,7 +204,7 @@ def shape(mat):
         else:
             s[1, :, :] = True
         return s
-    if b in ("candle", "cobweb"):
+    if b in ("candle", "cobweb", "tf_firefly_jar", "tf_mason_jar"):
         s[0, 0, 0] = True
         return s
     if b in ("soul_lantern", "lantern"):

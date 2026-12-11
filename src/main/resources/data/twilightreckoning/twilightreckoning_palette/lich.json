@@ -77,7 +77,91 @@
       "blocks": []
     },
     "table": {
-      "default": "minecraft:dark_oak_planks",
+      "default": "twilightforest:dark_planks",
+      "blocks": []
+    },
+    "plank_oak": {
+      "default": "twilightforest:twilight_oak_planks",
+      "blocks": []
+    },
+    "plank_mangrove": {
+      "default": "twilightforest:mangrove_planks",
+      "blocks": []
+    },
+    "beam": {
+      "default": "twilightforest:dark_log",
+      "blocks": []
+    },
+    "crate": {
+      "default": "twilightforest:encased_towerwood",
+      "blocks": []
+    },
+    "towerwood": {
+      "default": "twilightforest:towerwood",
+      "blocks": []
+    },
+    "inwall": {
+      "default": "twilightforest:underbrick",
+      "blocks": []
+    },
+    "inwall_mossy": {
+      "default": "twilightforest:mossy_underbrick",
+      "blocks": []
+    },
+    "inwall_cracked": {
+      "default": "twilightforest:cracked_underbrick",
+      "blocks": []
+    },
+    "castle": {
+      "default": "twilightforest:castle_brick",
+      "blocks": []
+    },
+    "tomb": {
+      "default": "twilightforest:thick_castle_brick",
+      "blocks": []
+    },
+    "lintel": {
+      "default": "twilightforest:bold_castle_brick_tile",
+      "blocks": []
+    },
+    "floor_under": {
+      "default": "twilightforest:underbrick_floor",
+      "blocks": []
+    },
+    "maze": {
+      "default": "twilightforest:mazestone_brick",
+      "blocks": []
+    },
+    "maze_cut": {
+      "default": "twilightforest:cut_mazestone",
+      "blocks": []
+    },
+    "maze_cracked": {
+      "default": "twilightforest:cracked_mazestone",
+      "blocks": []
+    },
+    "maze_mossy": {
+      "default": "twilightforest:mossy_mazestone",
+      "blocks": []
+    },
+    "maze_mosaic": {
+      "default": "twilightforest:mazestone_mosaic",
+      "blocks": []
+    },
+    "maze_border": {
+      "default": "twilightforest:mazestone_border",
+      "blocks": []
+    },
+    "rune_violet": {
+      "default": "twilightforest:violet_castle_rune_brick",
+      "blocks": []
+    },
+    "firefly_jar": {
+      "default": "twilightforest:firefly_jar",
+      "blocks": []
+    },
+    "mason_jar": {
+      "default": "twilightforest:mason_jar",
       "blocks": []
     }
   }

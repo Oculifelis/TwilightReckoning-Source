@@ -43,9 +43,36 @@ P = sc.Palette({
     "spawner": ("twilightforest:lich_boss_spawner", "spawner", "stone_brick"),
     # interior
     "stair": ("minecraft:smooth_stone", "smooth_stone", "smooth_stone"),
-    "shelf": ("twilightforest:canopy_bookshelf", "bookshelf", "spruce"),
-    "table": ("minecraft:dark_oak_planks", "dark_oak_planks", "dark_oak"),
+    "shelf": ("twilightforest:canopy_bookshelf", "tf_canopy_bookshelf", "tf_canopy"),
+    "table": ("twilightforest:dark_planks", "tf_dark_planks", "tf_dark"),
+    # lived-in rooms: Twilight Forest blocks (drawn here with the mod's own textures, tf_ names)
+    "plank_dark": ("twilightforest:dark_planks", "tf_dark_planks", "tf_dark"),
+    "plank_canopy": ("twilightforest:canopy_planks", "tf_canopy_planks", "tf_canopy"),
+    "plank_oak": ("twilightforest:twilight_oak_planks", "tf_twilight_oak_planks", "tf_twilight_oak"),
+    "plank_mangrove": ("twilightforest:mangrove_planks", "tf_mangrove_planks", "tf_mangrove"),
+    "beam": ("twilightforest:dark_log", "log_tf_dark", "tf_dark"),
+    "crate": ("twilightforest:encased_towerwood", "tf_encased_towerwood", "tf_dark"),
+    "towerwood": ("twilightforest:towerwood", "tf_towerwood", "tf_dark"),
+    "inwall": ("twilightforest:underbrick", "tf_underbrick", "tf_castle_brick"),
+    "inwall_mossy": ("twilightforest:mossy_underbrick", "tf_mossy_underbrick", "tf_castle_brick"),
+    "inwall_cracked": ("twilightforest:cracked_underbrick", "tf_cracked_underbrick", "tf_castle_brick"),
+    "castle": ("twilightforest:castle_brick", "tf_castle_brick", "tf_castle_brick"),
+    "tomb": ("twilightforest:thick_castle_brick", "tf_thick_castle_brick", "tf_castle_brick"),
+    "lintel": ("twilightforest:bold_castle_brick_tile", "tf_bold_castle_brick_tile", "tf_castle_brick"),
+    "floor_under": ("twilightforest:underbrick_floor", "tf_underbrick_floor", "tf_castle_brick"),
+    "maze": ("twilightforest:mazestone_brick", "tf_mazestone_brick", "tf_castle_brick"),
+    "maze_cut": ("twilightforest:cut_mazestone", "tf_cut_mazestone", "tf_castle_brick"),
+    "maze_cracked": ("twilightforest:cracked_mazestone", "tf_cracked_mazestone", "tf_castle_brick"),
+    "maze_mossy": ("twilightforest:mossy_mazestone", "tf_mossy_mazestone", "tf_castle_brick"),
+    "maze_mosaic": ("twilightforest:mazestone_mosaic", "tf_mazestone_mosaic", "tf_castle_brick"),
+    "maze_border": ("twilightforest:mazestone_border", "tf_mazestone_border", "tf_castle_brick"),
+    "rune_violet": ("twilightforest:violet_castle_rune_brick", "tf_violet_castle_rune_brick", "tf_castle_brick"),
+    "firefly_jar": ("twilightforest:firefly_jar", "tf_firefly_jar", "tf_dark"),
+    "mason_jar": ("twilightforest:mason_jar", "tf_mason_jar", "tf_dark"),
 })
+# the wood each room's loot chest is made of (Twilight Forest chests, which take vanilla loot table tags)
+CHEST_WOOD = {"library": "canopy", "study": "canopy", "bedchamber": "twilight_oak", "servants": "twilight_oak",
+              "dining": "twilight_oak", "alchemy": "mangrove", "ritual": "dark", "crypt": "dark", "ossuary": "dark"}
 
 
 def new_world(r_flat, seed):
@@ -855,26 +882,68 @@ STOREY_ROOMS = {
 }
 SCREENED_KINDS = ("bedchamber", "study", "alchemy", "servants", "store", "ossuary")   # walled off from the well
 STONE_KINDS = ("cellblock", "crypt", "ossuary", "ritual", "guardroom", "foyer")
-SOUL_KINDS = ("cellblock", "crypt", "ossuary", "ritual")
-ROOM_CHEST = {"study": TL, "library": TL, "bedchamber": TR_, "alchemy": TP, "store": TJ, "crypt": TR_,
-              "guardroom": TR_, "ritual": TP, "foyer": TF_}
+SOUL_KINDS = ("crypt", "ossuary", "ritual")
+TE, TGU, TGL = ("twilightforest:chests/tower_enchanting", "twilightforest:chests/tower_grave_upper",
+                 "twilightforest:chests/tower_grave_lower")
+# the Twilight Forest loot table for each kind of room (the Lich Tower's own tables)
+ROOM_CHEST = {"study": TL, "library": TL, "bedchamber": TR_, "alchemy": TP, "store": TJ, "crypt": TGU,
+              "ossuary": TGL, "cellblock": TGL, "guardroom": TR_, "ritual": TE, "foyer": TF_, "dining": TF_,
+              "servants": TR_}
 ROOM_MOB = {"cellblock": "minecraft:zombie", "crypt": "minecraft:skeleton", "ossuary": "minecraft:cave_spider",
             "ritual": "minecraft:spider"}
 RUG_BORDER = {"bedchamber": "black_carpet", "study": "black_carpet", "library": "black_carpet",
               "dining": "brown_carpet", "foyer": "black_carpet"}
-ROOM_FLOOR = {"study": "dark_oak_planks", "bedchamber": "spruce_planks", "library": "dark_oak_planks",
-              "dining": "spruce_planks", "servants": "oak_planks", "store": "spruce_planks",
-              "alchemy": "polished_andesite", "guardroom": "stone_bricks", "cellblock": "cobblestone",
-              "foyer": "stone_bricks", "ritual": "polished_blackstone_bricks", "ossuary": "cobblestone"}
+# floors: Twilight Forest planks in the timber rooms, underbrick and mazestone in the stone ones
+ROOM_FLOOR = {"study": "plank_canopy", "bedchamber": "plank_oak", "library": "plank_canopy",
+              "dining": "plank_oak", "servants": "plank_oak", "store": "plank_dark",
+              "alchemy": "maze", "guardroom": "floor_under", "cellblock": "rubble",
+              "foyer": "floor_under", "ritual": "maze", "ossuary": "rubble", "crypt": "maze"}
+
+
+def _floor_block(fl, x, y, z):
+    hv = sc.bk.hsh(x, y, z, 11)
+    if fl == "rubble":
+        return _rubble(x, y, z)
+    if fl == "floor_under":
+        return P("floor_under") if hv > 0.14 else P("inwall_cracked")
+    if fl == "maze":
+        return P("maze") if hv > 0.14 else _maze(x, y, z)
+    return P(fl)
 ROOM_CARPET = {"study": "brown_carpet", "bedchamber": "red_carpet", "library": "purple_carpet",
                "dining": "red_carpet", "foyer": "red_carpet", "ritual": "black_carpet"}
 SPAWNERS_MAX = 5
-CHESTS_STOREY = 3   # loot chests in a storey's rooms and the side rooms off it
+CHESTS_STOREY = 4   # loot chests in a storey's rooms (the side rooms off it have their own)
 
 
 def _candle(color, n):
     """a lit candle cluster (n of 1 to 4)"""
     return f"candle_{color}_{n}"
+
+
+def _inwall(x, y, z, salt=0):
+    """an inner wall block: underbrick, some of it mossy or cracked"""
+    hv = sc.bk.hsh(x, y, z, 6 + salt)
+    return P("inwall") if hv < 0.62 else P("inwall_mossy") if hv < 0.82 else P("inwall_cracked")
+
+
+def _maze(x, y, z, salt=0):
+    """a mazestone flag: cut, with some cracked and mossy"""
+    hv = sc.bk.hsh(x, y, z, 9 + salt)
+    return P("maze_cut") if hv < 0.6 else P("maze_cracked") if hv < 0.8 else P("maze_mossy")
+
+
+def _rubble(x, y, z, salt=0):
+    """a floor cell of a rough stone room: underbrick floor, mossy and cracked underbrick, gravel"""
+    hv = sc.bk.hsh(x, y, z, 12 + salt)
+    return P("floor_under") if hv < 0.45 else P("inwall_mossy") if hv < 0.7 else P("inwall_cracked") \
+        if hv < 0.88 else "gravel"
+
+
+def _crate(r, c, dy=0, top=None):
+    """a crate of goods (encased towerwood), something on top now and then"""
+    r.put(c, dy, P("crate"))
+    if top:
+        r.put(c, dy + 1, top)
 
 
 def _cheb(c):
@@ -900,6 +969,7 @@ class _Room:
         self.keep, self.hall, self.inside, self.R = keep, hall, inside, R
         self.seed, self.walled = seed, walled
         self.used = set()
+        self.has_chest = False
         self.cx = sum(c[0] for c in cells) / len(cells)
         self.cz = sum(c[1] for c in cells) / len(cells)
 
@@ -946,9 +1016,12 @@ class _Room:
 
     def chest(self, c, table=None):
         table = table or ROOM_CHEST.get(self.kind)
-        if table and self.w._chests.get(self.f, 0) < CHESTS_STOREY:
+        if table and self.w._chests.get(self.f, 0) < CHESTS_STOREY and not self.has_chest:
             self.w._chests[self.f] = self.w._chests.get(self.f, 0) + 1
-            self.item(c, 0, "chest", ("chest", table, self.facing(c)))
+            self.has_chest = True
+            self.item(c, 0, "chest", ("chest", table, self.facing(c), CHEST_WOOD.get(self.kind, "dark")))
+            return True
+        return False
 
     def spawner(self, c):
         w = self.w
@@ -1061,13 +1134,13 @@ def _hearth(r, soul=False):
             continue
         r.put(c, 0, "soul_campfire" if soul else "campfire")
         for q in cheeks:
-            r.put(q, 0, sc.one(P("wall"), q[0], r.y, q[1]))
-            r.put(q, 1, sc.one(P("wall"), q[0], r.y + 1, q[1]))
+            r.put(q, 0, P("castle"))
+            r.put(q, 1, P("castle"))
         r.w.put(c[0], r.y + 1, c[1], "air")
         for q in cheeks + [c]:
-            r.w.put(q[0], r.y + 2, q[1], P.slab("trim", "top") if q != c else P("trim"))
+            r.w.put(q[0], r.y + 2, q[1], P.slab("plank_dark", "top") if q != c else P("lintel"))
             for yy in range(r.y + 3, r.top):
-                r.w.put(q[0], yy, q[1], sc.one(P("wall"), q[0], yy, q[1]))
+                r.w.put(q[0], yy, q[1], _inwall(q[0], yy, q[1]))
         for q in cheeks:
             r.w.put(q[0], r.y + 3, q[1], _candle("white", 2 + int(r.h(q) * 2)))
         r.used.add(front)   # nothing in front of the fire
@@ -1128,9 +1201,11 @@ def _f_study(r):
             r.put(c, 1, P("shelf"))
             if r.h(c) < 0.3:
                 r.put(c, 2, _candle("white", 1 + int(r.h(c, 1) * 2)))
-    for c in r.corner_cells():
-        r.item(c, 0, "barrel", ("barrel", None, "up"))
-        r.put(c, 1, _candle("yellow", 2))
+            elif r.h(c) < 0.45:
+                r.put(c, 2, P("firefly_jar"))
+    for c in r.corner_cells():   # side tables in the corners with a jar of fireflies or candles
+        r.put(c, 0, P.slab("plank_dark", "top"))
+        r.put(c, 1, P("firefly_jar") if r.h(c, 5) < 0.5 else _candle("yellow", 2))
 
 
 def _f_bedchamber(r):
@@ -1163,9 +1238,9 @@ def _f_bedchamber(r):
     _hearth(r)
     for c in _spots(r, 8, r.R - 2, 5)[:1]:
         _table_set(r, c, 1, "white", "flower_pot")
-    for c in r.corner_cells()[:2]:   # a wardrobe of stacked chests of drawers
-        r.item(c, 0, "barrel", ("barrel", None, "up"))
-        r.item(c, 1, "barrel", ("barrel", None, "up"))
+    for c in r.corner_cells()[:2]:   # a wardrobe: a towerwood press two high
+        r.put(c, 0, P("crate"))
+        r.put(c, 1, P("crate"))
     for i, c in enumerate(r.wall_cells()):
         if i % 4 == 1:
             r.put(c, 0, P("shelf"))
@@ -1182,11 +1257,12 @@ def _f_servants(r):
         foot = (c[0] - face[0], c[1] - face[1])
         if r.free(foot) and r.bed(foot, c, ("red", "brown", "gray")[n % 3]):
             n += 1
+    outer = r.wall_cells()
+    if outer:
+        r.chest(_middle(outer))
     for i, c in enumerate(r.wall_cells()):
         if r.h(c) < 0.25:
-            r.item(c, 0, "barrel", ("barrel", None, "up"))
-            if r.h(c, 1) < 0.3:
-                r.put(c, 1, _candle("white", 1))
+            _crate(r, c, 0, _candle("white", 1) if r.h(c, 1) < 0.3 else None)
     for c in r.perim():
         if r.free(c) and r.h(c, 2) < 0.4:
             r.put(c, 0, P.slab("table", "top"))
@@ -1211,9 +1287,12 @@ def _f_dining(r):
                 ch = (c[0] + face[0] * s, c[1] + face[1] * s)
                 if r.free(ch) and i % 2 == 0:
                     r.put(ch, 0, P.stair("table", FACE_OF[(face[0] * s, face[1] * s)]))
+    outer = r.wall_cells()
+    if outer:
+        r.chest(outer[len(outer) // 3])
     for c in r.wall_cells():
         if r.h(c) < 0.3:
-            r.item(c, 0, "barrel", ("barrel", None, "up"))
+            _crate(r, c, 0, P("mason_jar") if r.h(c, 2) < 0.4 else None)
     for i, c in enumerate(r.perim()):
         if r.tower(c) and i % 5 == 2:
             _banner(r.w, c[0], r.y + 2, c[1], "red_wool", FACE_OF[r.tower(c)])
@@ -1231,9 +1310,11 @@ def _f_alchemy(r):
             r.put(c, 1, "brewing_stand")
         elif i % 3 == 1:
             r.put(c, 0, P("shelf"))
-            r.put(c, 1, _candle(("green", "lime", "white")[i % 3], 1 + int(r.h(c) * 3)))
+            r.put(c, 1, P("mason_jar") if r.h(c, 3) < 0.5 else _candle(("green", "lime", "white")[i % 3],
+                                                                         1 + int(r.h(c) * 3)))
         else:
-            r.put(c, 0, "decorated_pot")
+            r.put(c, 0, P.slab("plank_mangrove", "top"))
+            r.put(c, 1, P("mason_jar") if r.h(c, 4) < 0.6 else "decorated_pot")
     # a work table in the room
     c = r.centre([c for c in r.S if r.free(c) and _cheb(c) >= 9])
     if c:
@@ -1252,16 +1333,14 @@ def _f_store(r):
             continue
         hv = r.h(c)
         if hv < 0.2 or (len(r.walls(c)) >= 2 and hv < 0.6):
-            r.item(c, 0, "barrel", ("barrel", None, "up"))
+            _crate(r, c, 0)
             if hv < 0.15:
-                r.item(c, 1, "barrel", ("barrel", None, "up"))
-                if hv < 0.05:
-                    r.item(c, 2, "barrel", ("barrel", None, "up"))
+                _crate(r, c, 1, P("mason_jar") if hv < 0.05 else None)
         elif hv < 0.45:
             r.put(c, 0, "decorated_pot")
         elif hv < 0.55:
-            r.put(c, 0, "L:spruce_planks:bottom")
-            r.put(c, 1, "flower_pot" if r.h(c, 4) < 0.5 else _candle("white", 1))
+            r.put(c, 0, P.slab("plank_dark"))
+            r.put(c, 1, P("mason_jar") if r.h(c, 4) < 0.5 else _candle("white", 1))
         if len(r.walls(c)) >= 2:
             r.w.put(c[0], r.top - 1, c[1], "cobweb")
     # stacks of goods out in the room, a walk round each
@@ -1275,9 +1354,7 @@ def _f_store(r):
                 continue
             hv = r.h(q, 5)
             if hv < 0.45:
-                r.item(q, 0, "barrel", ("barrel", None, "up"))
-                if i == 0:
-                    r.put(q, 1, "hay_block" if hv < 0.2 else "L:spruce_planks:bottom")
+                _crate(r, q, 0, ("hay_block" if hv < 0.2 else P.slab("plank_dark")) if i == 0 else None)
             elif hv < 0.7:
                 r.put(q, 0, "hay_block")
             else:
@@ -1285,8 +1362,8 @@ def _f_store(r):
 
 
 def _sarcophagus(r, head, foot, lit=True):
-    r.put(head, 0, P("trim"))
-    r.put(foot, 0, P("trim"))
+    r.put(head, 0, P("tomb"))
+    r.put(foot, 0, P("tomb"))
     r.put(head, 1, "skeleton_skull")
     if lit:
         r.put(foot, 1, _candle(("black", "gray", "white")[int(r.h(foot) * 3)], 1 + int(r.h(foot, 1) * 3)))
@@ -1294,7 +1371,7 @@ def _sarcophagus(r, head, foot, lit=True):
 
 def _f_crypt(r):
     for c in r.S:   # flagstones
-        r.w.put(c[0], r.f, c[1], sc.one(P("boss_floor"), c[0], r.f, c[1]))
+        r.w.put(c[0], r.f, c[1], _maze(c[0], r.f, c[1]))
     n = 0
     for c in r.wall_cells():
         face = _lane_dir(c)
@@ -1336,7 +1413,7 @@ def _f_crypt(r):
 
 def _f_ossuary(r):
     for c in r.S:
-        r.w.put(c[0], r.f, c[1], sc.one((("cobblestone", 0.4), ("mossy_cobblestone", 0.3), ("gravel", 0.3)), c[0], r.f, c[1]))
+        r.w.put(c[0], r.f, c[1], _rubble(c[0], r.f, c[1]))
     for i, c in enumerate(r.perim()):
         if not r.free(c):
             continue
@@ -1344,7 +1421,7 @@ def _f_ossuary(r):
             r.put(c, 0, "bone_block")
             r.put(c, 1, "bone_block" if r.h(c) < 0.6 else "skeleton_skull")
         else:
-            r.put(c, 0, P.slab("wall", "top"))
+            r.put(c, 0, P.slab("plank_dark", "top"))
             r.put(c, 1, "skeleton_skull")
             if r.h(c) < 0.5:
                 r.put(c, 2, _candle("black", 1 + int(r.h(c, 1) * 2)))
@@ -1359,35 +1436,45 @@ def _f_ossuary(r):
 
 
 def _f_cellblock(r):
-    """bars across the room two rows in from the outer wall, stone partitions between the cells behind them"""
+    """bars across the room two rows in from the outer wall, each cell with an open door in its bars, underbrick
+    partitions between the cells, a jar of fireflies in most cells"""
     R = r.R
     lc = R - 2
     for c in sorted(r.S):
         L = _cheb(c)
         face, a = _face_of(c)
         if L == lc and c not in r.keep:
-            for dy in range(0, 3):
+            if face is not None and a % 4 == 2:   # the cell door, standing open
+                continue
+            for dy in range(0, 2):
                 r.put(c, dy, "iron_bars")
         elif L > lc and face is not None and a % 4 == 0 and c not in r.keep:
             for dy in range(0, r.top - r.y):
-                r.put(c, dy, sc.one(P("wall"), c[0], r.y + dy, c[1]))
+                r.put(c, dy, _inwall(c[0], r.y + dy, c[1]))
         elif L > lc and face is None and c not in r.keep:   # the corner cells: walled up
             for dy in range(0, r.top - r.y):
-                r.put(c, dy, sc.one(P("wall"), c[0], r.y + dy, c[1]))
+                r.put(c, dy, _inwall(c[0], r.y + dy, c[1]))
     cells = sorted(c for c in r.S if _cheb(c) > lc and c not in r.used and c not in r.keep)
     spawned = False
+    back = [c for c in cells if _cheb(c) == R]
+    if back:
+        r.chest(back[len(back) // 3])
     for c in cells:   # what is left in the cells
+        if c in r.used:
+            continue
         hv = r.h(c)
         if not spawned and _cheb(c) == R and hv < 0.35:
             spawned = r.spawner(c)
             if spawned:
                 continue
-        if hv < 0.25:
+        if _cheb(c) == R and r.h(c, 7) < 0.4:
+            r.put(c, 0, P("firefly_jar"))
+        elif hv < 0.25:
             r.put(c, 0, "skeleton_skull")
         elif hv < 0.4:
             r.put(c, 0, "hay_block")
         elif hv < 0.55:
-            r.put(c, 0, "L:cobblestone:bottom")
+            r.put(c, 0, P.slab("plank_dark"))
         if r.h(c, 1) < 0.4:
             for yy in range(r.top - 3, r.top):
                 r.w.put(c[0], yy, c[1], "iron_chain")
@@ -1402,7 +1489,7 @@ def _f_cellblock(r):
     for c in r.S:
         if _cheb(c) <= lc:
             continue
-        r.w.put(c[0], r.f, c[1], sc.one((("cobblestone", 0.5), ("mossy_cobblestone", 0.3), ("gravel", 0.2)), c[0], r.f, c[1]))
+        r.w.put(c[0], r.f, c[1], _rubble(c[0], r.f, c[1], 1))
 
 
 def _f_guardroom(r):
@@ -1426,7 +1513,7 @@ def _f_guardroom(r):
         r.chest(outer[len(outer) // 3])
     for i, c in enumerate(r.wall_cells()):
         if i % 4 == 0:
-            r.item(c, 0, "barrel", ("barrel", None, "up"))
+            _crate(r, c, 0, "lantern" if r.h(c, 6) < 0.3 else None)
         elif i % 4 == 2:
             _banner(r.w, c[0], r.y + 2, c[1], "black_wool", FACE_OF[r.tower(c)])
             r.put(c, 0, "chipped_anvil" if r.h(c) < 0.3 else "grindstone")
@@ -1441,11 +1528,11 @@ def _f_ritual(r):
         for c in r.S:
             d = math.hypot(c[0] - cc[0], c[1] - cc[1])
             if 1.6 <= d <= 2.6 and c in r.S:
-                r.w.put(c[0], r.f, c[1], P("rune"))
+                r.w.put(c[0], r.f, c[1], P("rune_violet"))
             elif d < 1.6 and c in r.S and c != cc:
                 if c not in r.keep:
                     r.w.put(c[0], r.y, c[1], "purple_carpet")
-        r.put(cc, 0, P("accent"))
+        r.put(cc, 0, P("rune_violet"))
         r.put(cc, 1, _candle("purple", 4))
         for a, b in ((2, 2), (-2, 2), (2, -2), (-2, -2)):
             c = (cc[0] + a, cc[1] + b)
@@ -1480,13 +1567,13 @@ def _f_foyer(r):
             r.chest(c)
             chest_done = True
         elif len(r.walls(c)) >= 2 or r.h(c) < 0.2:
-            r.item(c, 0, "barrel", ("barrel", None, "up"))
+            _crate(r, c, 0, P("firefly_jar") if r.h(c, 3) < 0.3 else None)
         elif i % 3 == 0:
-            r.put(c, 0, P.stair("trim", FACE_OF[r.tower(c)]))   # stone benches along the wall
+            r.put(c, 0, P.stair("castle", FACE_OF[r.tower(c)]))   # stone benches along the wall
     for x in (C - 4, C + 4):
         c = (x, C + r.R)
         if c in r.S:
-            r.put(c, 0, P("trim"))
+            r.put(c, 0, P("castle"))
             r.put(c, 1, "lantern")
             _banner(r.w, x, r.y + 2, C + r.R, "red_wool", "south")
 
@@ -1646,12 +1733,11 @@ def interior_rooms(w, M, yf, avoid=None, seed=0):
         # the cross walls go up, with their doors
         for c in cross:
             for y in range(y0, top):
-                w.put(c[0], y, c[1], sc.one(P("wall") if sc.bk.hsh(c[0], y, c[1], 6) < 0.7 else P("wall_cracked"),
-                                            c[0], y, c[1]))
+                w.put(c[0], y, c[1], _inwall(c[0], y, c[1]))
         for d, _ in cdoors:
             w.put(d[0], y0, d[1], "air")
             w.put(d[0], y0 + 1, d[1], "air")
-            w.put(d[0], y0 + 2, d[1], P("accent"))
+            w.put(d[0], y0 + 2, d[1], P("lintel"))
         objs = []
         j = 0
         for idx, (ang, comp) in enumerate(comps):
@@ -1676,19 +1762,18 @@ def interior_rooms(w, M, yf, avoid=None, seed=0):
                     if _cheb(c) != 6:
                         continue
                     if c in arch:
-                        w.put(c[0], y0 + 2, c[1], P("accent") if stone else "log_dark_oak")
+                        w.put(c[0], y0 + 2, c[1], P("lintel") if stone else P("beam"))
                         continue
                     S.discard(c)
                     face, a = _face_of(c)
                     post = face is None or a % 3 == 0
                     for y in range(y0, top):
                         if stone:
-                            nm = sc.one(P("wall") if sc.bk.hsh(c[0], y, c[1], 5) < 0.75 else P("wall_cracked"),
-                                        c[0], y, c[1])
+                            nm = _inwall(c[0], y, c[1], 1)
                         elif post or y == top - 1 or y == y0 + 2:
-                            nm = "log_dark_oak"
+                            nm = P("beam")
                         else:
-                            nm = "spruce_planks"
+                            nm = P("plank_oak")
                         w.put(c[0], y, c[1], nm)
                 keep |= arch
             else:
@@ -1714,8 +1799,7 @@ def interior_rooms(w, M, yf, avoid=None, seed=0):
         for r, seeds, needs in objs:
             fl = ROOM_FLOOR.get(r.kind)
             for c in r.S if fl else ():
-                w.put(c[0], f, c[1], fl if r.h(c, 11) > 0.12 or fl.endswith("planks") else "cracked_stone_bricks"
-                      if fl == "stone_bricks" else "mossy_cobblestone" if fl == "cobblestone" else fl)
+                w.put(c[0], f, c[1], _floor_block(fl, c[0], f, c[1]))
         for r, seeds, needs in objs:
             if r.S:
                 _furnish(r)
@@ -1747,7 +1831,7 @@ def _dress(r, reach):
         for c in r.S:
             face, a = _face_of(c)
             if face is not None and a % 4 == 2 and _air(w, c[0], top - 1, c[1]):
-                w.put(c[0], top - 1, c[1], "log_dark_oak")
+                w.put(c[0], top - 1, c[1], P("beam"))
     carpet = ROOM_CARPET.get(r.kind)
     if carpet and r.kind != "ritual":   # a rug with a border, clear of the walls
         dist, ring, d = {}, [c for c in r.S if r.walls(c)], 1
@@ -1774,7 +1858,7 @@ def _dress(r, reach):
                     continue
                 hv = sc.bk.hsh(n_[0], top, n_[1], r.seed)
                 if hv < 0.25 and w.get(n_[0], top - 1, n_[1]) not in ("air",):
-                    w.put(n_[0], top - 1, n_[1], P.stair("wall", FACE_OF[(a, b)], "top"))
+                    w.put(n_[0], top - 1, n_[1], P.stair("castle", FACE_OF[(a, b)], "top"))
                 elif hv < 0.35:
                     w.put(n_[0], top - 1, n_[1], "air")
             if c in r.keep or not _air(w, c[0], y, c[1]) or c not in reach:
@@ -1786,7 +1870,8 @@ def _dress(r, reach):
 
 
 def _furnish_side(w, r, theme, idx):
-    """a side room off the tower: a reading nook, a sleeping cell, a store or a shrine. A chest in every third."""
+    """a side room off the tower: a reading nook, a sleeping cell, a store or a shrine, each with a loot chest
+    against the back wall"""
     cx, cz, h, y0, hh = r["cx"], r["cz"], r["h"], r["y0"], r["hh"]
     tx, tz = r["to"]
     y = y0 + 1
@@ -1799,10 +1884,9 @@ def _furnish_side(w, r, theme, idx):
     for yy in range(y0 + 4, y0 + hh):
         w.put(cx, yy, cz, "chain_link")
     facing_back = FACE_OF[(tx, tz)]
-    loot = {"reading": TL, "sleeping": TR_, "store": TJ, "shrine": TP}[theme]
-    if idx % 3 == 0 and w._chests.get(y0, 0) < CHESTS_STOREY + 1:
-        w._chests[y0] = w._chests.get(y0, 0) + 1
-        _item(w, back[0], y, back[1], "chest", ("chest", loot, facing_back))
+    loot = {"reading": TL, "sleeping": TR_, "store": TJ, "shrine": TE}[theme]
+    wood = {"reading": "canopy", "sleeping": "twilight_oak", "store": "dark", "shrine": "dark"}[theme]
+    _item(w, back[0], y, back[1], "chest", ("chest", loot, facing_back, wood))
     ring = [(cx + ox, cz + oz) for ox, oz in ring_cells(R)] if R > 0 else []
     bed_done = False
     for (x, z) in ring:
@@ -1835,17 +1919,19 @@ def _furnish_side(w, r, theme, idx):
                     bed_done = True
                     continue
             if corner:
-                _item(w, x, y, z, "barrel", ("barrel", None, "up"))
-                w.put(x, y + 1, z, _candle("white", 1))
+                w.put(x, y, z, P("crate"))
+                w.put(x, y + 1, z, P("firefly_jar") if hv < 0.5 else _candle("white", 1))
         elif theme == "store":
             if hv > 0.6 and not corner:
                 continue
-            _item(w, x, y, z, "barrel", ("barrel", None, "up"))
+            w.put(x, y, z, P("crate"))
             if hv < 0.3:
-                _item(w, x, y + 1, z, "barrel", ("barrel", None, "up"))
+                w.put(x, y + 1, z, P("crate"))
+            elif hv < 0.45:
+                w.put(x, y + 1, z, P("mason_jar"))
         elif theme == "shrine":
             if corner:
-                w.put(x, y, z, P.slab("wall", "top"))
+                w.put(x, y, z, P("tomb"))
                 w.put(x, y + 1, z, "skeleton_skull")
             elif hv < 0.4:
                 w.put(x, y, z, _candle(("purple", "black")[int(hv * 10) % 2], 1 + int(hv * 10) % 4))
