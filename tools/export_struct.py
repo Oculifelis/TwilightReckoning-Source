@@ -137,7 +137,8 @@ def state(ctx, g, x, y, z):
         return bid, {"facing": facing, "half": half, "shape": "straight", "waterlogged": "false"}
     if n.startswith("L:"):
         _, base, typ = n.split(":")
-        return ctx.shape_id(base, "slab"), {"type": typ, "waterlogged": "false"}
+        bid = ctx.shape_id(base, "slab")
+        return bid, ({"type": typ, "waterlogged": "false"} if bid.endswith("_slab") else {})
     if n.startswith("W:"):
         sides = {k: ("low" if not thin(g.get(x + a, y, z + b)) or (g.get(x + a, y, z + b) or "").startswith("W:")
                      else "none") for k, (a, b) in SIDES}

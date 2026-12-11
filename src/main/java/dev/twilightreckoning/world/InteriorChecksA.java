@@ -142,7 +142,9 @@ final class InteriorChecksA {
         BoundingBox hb = hall.getBoundingBox();
         List<BlockPos> chests = new ArrayList<>();
         Map<String, Integer> tables = new TreeMap<>();
-        int bad = loot(level, hb, chests, tables);
+        // the Minoshroom room in the middle is Twilight Forest's own piece and keeps its own chests
+        int bad = loot(level, hb, chests, tables,
+                (x, z) -> LabyrinthHallPiece.inRing(x - hb.minX(), z - hb.minZ()));
         log("labyrinth hall interior chests=" + chests.size() + " tables=" + tables);
         out.check("labyrinth_hall_loot_chests", chests.size() == 3 && bad == 0,
                 "tf_chests_in_hall_ring=" + chests.size() + " (want 3) without_tf_loot=" + bad + " tables=" + tables);
@@ -171,13 +173,18 @@ final class InteriorChecksA {
 
     /** Collects every chest in the box; returns how many lack a Twilight Forest chest block or loot table. */
     private static int loot(ServerLevel level, BoundingBox box, List<BlockPos> chests, Map<String, Integer> tables) {
+        return loot(level, box, chests, tables, (x, z) -> true);
+    }
+
+    private static int loot(ServerLevel level, BoundingBox box, List<BlockPos> chests, Map<String, Integer> tables,
+                            java.util.function.BiPredicate<Integer, Integer> keep) {
         int bad = 0;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int x = box.minX(); x <= box.maxX(); x++) {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
                 for (int y = box.minY(); y <= box.maxY(); y++) {
                     BlockState st = level.getBlockState(p.set(x, y, z));
-                    if (!(st.getBlock() instanceof ChestBlock)) {
+                    if (!(st.getBlock() instanceof ChestBlock) || !keep.test(x, z)) {
                         continue;
                     }
                     chests.add(p.immutable());

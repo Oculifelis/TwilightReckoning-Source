@@ -257,7 +257,7 @@ def _solid(w, x, y, z):
     return True
 
 
-def inside(w, items, out, tag, small, picks, eye_h=1.7, near=(3, 8), extra=1):
+def inside(w, items, out, tag, small, picks, eye_h=1.7, near=(4, 9), extra=1):
     """eye-level views of chosen loot spots: stand a few blocks off on open ground and look at the chest"""
     chests = [it for it in items if it[0] == "chest"]
     done = 0
@@ -301,7 +301,7 @@ def inside(w, items, out, tag, small, picks, eye_h=1.7, near=(3, 8), extra=1):
         cam = {"eye": tuple(a2), "target": tuple(b + np.array((0, 0.3, 0))), "fov": 70}
         r = 14
         G_ = vd.DetailGrid(w, res=16, box=(int(min(a[0], b[0])) - r, int(max(a[0], b[0])) + r,
-                                          int(min(a[1], b[1])) - 4, int(max(a[1], b[1])) + 9,
+                                          int(min(a[1], b[1])) - 4, int(max(a[1], b[1])) + 20,
                                           int(min(a[2], b[2])) - r, int(max(a[2], b[2])) + r))
         W, H = (480, 300) if small else (1280, 800)
         im = vd.render(G_, cam, W, H, amb=0.55, interior_floor=0.4, fog=260, exposure=1.2, ss=1 if small else 2)
