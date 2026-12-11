@@ -245,6 +245,9 @@ public final class StructGenSelfTest {
             checkLichBlockStates(level);
             checkLichWalk(level); // before checkRevamp, which takes the boss spawner away when it sets the boss off
         }
+        if (GroupBInteriorCheck.covers(target.name())) {
+            GroupBInteriorCheck.run(level, start, target.name(), StructGenSelfTest::check); // before checkRevamp sets the boss off
+        }
         if (target.palette() != null) {
             checkRevamp(level, target, counts);
         }
