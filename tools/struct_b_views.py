@@ -32,7 +32,7 @@ SHOTS = {
     "hydra": {"cut": "overview", "plans": [(16, 34)], "inside": ["nook 1", "nook 2", "nook 3"]},
     "stronghold": {"cut": "section", "plans": [(31, 37)],
                    "inside": ["training room", "library", "barracks", "atrium", "nook 1"]},
-    "thorn": {"cut": "overview", "plans": [(45, 60)], "inside": ["grave", ("camp", (88, 49.4, 141), (97, 47.3, 134)), "fallen trunk"]},
+    "thorn": {"cut": "overview", "plans": [(45, 60)], "inside": ["grave", "camp", "fallen trunk"]},
 }
 
 

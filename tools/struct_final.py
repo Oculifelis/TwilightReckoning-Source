@@ -141,7 +141,7 @@ def extras(spawner=None, chests=(), shields=False, pedestal=None):
                 print(f"   no floor for a chest at {x},{z}")
         if pedestal:
             x, y, z = pedestal
-            out[(x, y, z)] = ("twilightforest:trophy_pedestal", {"active": "false", "facing": "north"}, None)
+            out[(x, y, z)] = ("twilightforest:trophy_pedestal", {"active": "false"}, None)
         if shields:
             sid = w.mats.index("@shield") if "@shield" in w.mats else -1
             for x, y, z in np.argwhere(V == sid):

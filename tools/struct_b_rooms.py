@@ -66,7 +66,11 @@ def facing_away(dx, dz):
 # ------------------------------------------------------------------ the walk (offline twin of the game self-test)
 def collision_top(name):
     """height of a block's collision box top (None: walk through it)"""
-    if name is None or name in ("air", "cobweb", "@air", "spawner") or "fire" in name or "vine" in name \
+    if name is None:
+        return None
+    if "jar" in name or "candelabra" in name:      # firefly and mason jars stand in the way like a block
+        return 1.0
+    if name in ("air", "cobweb", "@air", "spawner") or ("fire" in name and "campfire" not in name) or "vine" in name \
             or name.startswith(("N:", "P:")) or "banner" in name or "torch" in name or "roots" in name \
             or name in ("short_grass", "tall_grass", "fern", "dead_bush", "@hazard", "hazard", "lava", "water",
                         "@water", "@lava", "sweet_berry_bush", "@thorn_bud") or "flower" in name \
@@ -222,7 +226,7 @@ def write_plan():
     import re
     have = {}
     if os.path.exists(PLAN_JAVA):
-        for m in re.finditer(r'Map\.entry\("([^"]+)", new Plan\((\d+), (\d+), List\.of\((.*?)\)\)\)', open(PLAN_JAVA).read()):
+        for m in re.finditer(r'Map\.entry\("([^"]+)", new Plan\((\d+), (\d+), List\.of\((.*)\)\)\)', open(PLAN_JAVA).read()):
             pts = [(a, int(b), int(c), int(d)) for a, b, c, d in
                    re.findall(r'new Point\("([^"]+)", (-?\d+), (-?\d+), (-?\d+)\)', m.group(4))]
             have[m.group(1)] = (int(m.group(2)), int(m.group(3)), pts)
@@ -428,7 +432,12 @@ def darktower(w, G):
         keep = set()
         # the storey's chest: against the outer wall of its first lived-in quarter
         sx, sz = quads[k % len(quads)]
-        cx_, cz_ = C + sx * 20, C + sz * (9 + k % 5)
+        # storeys 1 to 3 sit at the height of the dark forest canopy, whose leaves grow in through the walls: their
+        # chest stands well inside the room instead
+        cx_, cz_ = C + sx * (14 if 1 <= k <= 3 else 20), C + sz * (9 + k % 5)
+        if 1 <= k <= 3:
+            for t in (-1, 1):
+                w.put(cx_, y + 1, cz_ + t, "@floor_inlay")      # a pair of crates flanking it
         chest(w, cx_, y + 1, cz_, DT_CACHE, "west" if sx > 0 else "east", "dark")
         keep |= {(cx_ - sx, cz_), (cx_ - 2 * sx, cz_)}
         for qi, (sx, sz) in enumerate(quads):
@@ -668,12 +677,12 @@ def clear_patch(w, x0, x1, z0, z1, gy, fill="@ground"):
 
 def thorn(w, C, R):
     """three places the arena's visitors left behind: a grave under the north gate of the stone ring, an old camp
-    beside the approach, and a hollow fallen trunk someone made a cache of"""
+    by the south-east stones, and a hollow fallen trunk someone made a cache of, all inside the ring"""
     init(w)
     w._centre = (C, C)
     A = ground_y(w, C + 4, C + 4)
-    gs = ground_y(w, C, C + 34)
-    point(w, "approach", C, gs + 1, C + 34)
+    # the walk starts on the arena floor: the open plateau around it is the thornlands' own, and their thorns grow
+    # over whatever lane the structure leaves
     point(w, "arena floor", C + 4, A + 1, C + 4)
 
     # the grave, between the two north stones under their lintel
@@ -689,32 +698,32 @@ def thorn(w, C, R):
     chest(w, C - 2, A + 1, C - 19, GRAVE, "east", "dark")
     point(w, "grave", C - 1, A + 1, C - 18)
 
-    # the camp, on the east side of the approach lane
-    cz = C + 44
-    gy = ground_y(w, C + 5, cz)
-    clear_patch(w, C + 2, C + 8, cz - 4, cz + 4, gy)
-    block(w, C + 4, gy + 1, cz, "minecraft:campfire",
+    # the camp, pitched inside the ring by its south-east stones (the thornlands outside overgrow anything left there)
+    ox, cz = C + 4, C + 8
+    gy = ground_y(w, ox + 5, cz)
+    clear_patch(w, ox + 2, ox + 8, cz - 4, cz + 4, gy)
+    block(w, ox + 4, gy + 1, cz, "minecraft:campfire",
           {"lit": "false", "signal_fire": "false", "facing": "north", "waterlogged": "false"})
-    for x in (C + 3, C + 4, C + 5):
+    for x in (ox + 3, ox + 4, ox + 5):
         block(w, x, gy + 1, cz - 2, "twilightforest:twilight_oak_log", {"axis": "x"})
     for z in (cz - 1, cz, cz + 1):
-        block(w, C + 2, gy + 1, z, "twilightforest:twilight_oak_log", {"axis": "z"})
+        block(w, ox + 2, gy + 1, z, "twilightforest:twilight_oak_log", {"axis": "z"})
     for z in (cz - 3, cz + 3):
         for y in (gy + 1, gy + 2):
-            w.put(C + 8, y, z, "twilightforest:twilight_oak_fence")
+            w.put(ox + 8, y, z, "twilightforest:twilight_oak_fence")
     for z in range(cz - 3, cz + 4):
-        for x in (C + 7, C + 8):
+        for x in (ox + 7, ox + 8):
             block(w, x, gy + 3, z, "twilightforest:twilight_oak_slab", {"type": "bottom", "waterlogged": "false"})
-    chest(w, C + 8, gy + 1, cz, CAMP_TENT, "west", "twilight_oak")
-    block(w, C + 8, gy + 1, cz - 1, "twilightforest:twilight_oak_drying_rack", {"facing": "west"})
-    block(w, C + 8, gy + 1, cz + 1, "twilightforest:twilight_oak_drying_rack", {"facing": "west"})
-    place(w, C + 8, gy + 1, cz + 2, CRATE_ALT)
-    point(w, "camp", C + 6, gy + 1, cz)
+    chest(w, ox + 8, gy + 1, cz, CAMP_TENT, "west", "twilight_oak")
+    block(w, ox + 8, gy + 1, cz - 1, "twilightforest:twilight_oak_drying_rack", {"facing": "west"})
+    block(w, ox + 8, gy + 1, cz + 1, "twilightforest:twilight_oak_drying_rack", {"facing": "west"})
+    place(w, ox + 8, gy + 1, cz + 2, CRATE_ALT)
+    point(w, "camp", ox + 6, gy + 1, cz)
 
-    # the fallen trunk, west of the lane: a hollow log lying north-south, open to the south
-    tx, t0, t1 = C - 10, C + 52, C + 60
+    # the fallen trunk, inside the ring on its west side: a hollow log lying north-south, open to the south
+    tx, t0, t1 = C - 13, C - 8, C
     gy = ground_y(w, tx, (t0 + t1) // 2)
-    clear_patch(w, tx - 3, C - 5, t0 - 2, t1 + 3, gy)
+    clear_patch(w, tx - 3, tx + 3, t0 - 2, t1 + 3, gy)
     yc = gy + 2
     for z in range(t0, t1 + 1):
         for dx in range(-2, 3):
