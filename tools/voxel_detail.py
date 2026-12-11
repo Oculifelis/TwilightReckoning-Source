@@ -90,6 +90,17 @@ def parts(mat):
                 _b(0, 0, 13, 3, 3, 16, "dark_oak_planks")]
     if b == "chest":
         return [_b(1, 0, 1, 15, 14, 15, "chest"), _b(7, 7, 0, 9, 11, 1, "iron_block")]
+    if b in ("tf_firefly_jar", "tf_mason_jar"):   # a glass jar with a cork, fireflies glowing inside one
+        cork = _flat("jar_cork", (0.62, 0.45, 0.28))
+        glass = _flat("jar_glass", (0.72, 0.80, 0.82))
+        out = [_b(3, 0, 3, 13, 1, 13, glass), _b(3, 1, 3, 4, 12, 13, glass), _b(12, 1, 3, 13, 12, 13, glass),
+               _b(4, 1, 3, 12, 12, 4, glass), _b(4, 1, 12, 12, 12, 13, glass), _b(5, 12, 5, 11, 15, 11, cork)]
+        if b == "tf_firefly_jar":
+            fly = _flat("flame_firefly", (0.85, 1.0, 0.45))
+            out += [_b(6, 3, 6, 8, 5, 8, fly), _b(9, 6, 8, 11, 8, 10, fly), _b(6, 8, 9, 8, 10, 11, fly)]
+        else:
+            out += [_b(4, 1, 4, 12, 7, 12, _flat("jar_goods", (0.55, 0.30, 0.42)))]
+        return out
     if b == "lectern":
         return [_b(0, 0, 0, 16, 2, 16, "dark_oak_planks"), _b(4, 2, 4, 12, 13, 12, "lectern"),
                 _b(0, 12, 0, 16, 16, 16, "lectern")]

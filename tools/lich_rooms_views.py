@@ -76,9 +76,42 @@ def plan(w, v, rl, out, small, done):
     W, H = (480, 480) if small else (1100, 1100)
     im = vd.render(G_, cam, W, H, amb=0.75, interior_floor=0.55, fog=900, exposure=1.15, sun=(-0.3, 0.9, 0.25),
                    ss=1 if small else 2)
+    _marks(im, w, cam, f, top)
     p = os.path.join(out, f"plan_{theme}_{v}.png")
     im.save(p)
     print("saved", p, flush=True)
+
+
+def _project(cam, pt, W, H):
+    f, rr, u = vr.look_at(cam["eye"], cam["target"])
+    d = np.array(pt, float) - np.array(cam["eye"], float)
+    z = d @ f
+    th = np.tan(np.radians(cam.get("fov", 60)) / 2)
+    x, y = (d @ rr) / z, (d @ u) / z
+    return ((x / (th * W / H)) + 1) / 2 * W, (1 - y / th) / 2 * H
+
+
+def _marks(im, w, cam, f, top):
+    """ring every loot chest (gold) and mob spawner (red) on the storey, with a key in the corner"""
+    from PIL import ImageDraw
+    dr = ImageDraw.Draw(im)
+    W, H = im.size
+    rad = max(6, W // 90)
+    n = {"chest": 0, "spawner": 0}
+    for (x, y, z), it in w._items.items():
+        if it[0] not in n or not f < y < top or max(abs(x - C), abs(z - C)) > 24:
+            continue
+        n[it[0]] += 1
+        px, py = _project(cam, (x + 0.5, y + 1.0, z + 0.5), W, H)
+        col = (255, 205, 60) if it[0] == "chest" else (235, 60, 50)
+        for k in (0, 1, 2):
+            dr.ellipse((px - rad - k, py - rad - k, px + rad + k, py + rad + k), outline=col if k < 2 else (0, 0, 0))
+    s = max(1, W // 550)
+    dr.rectangle((8, 8, 8 + 190 * s, 8 + 44 * s), fill=(20, 20, 24))
+    dr.ellipse((14, 14, 14 + 12 * s, 14 + 12 * s), outline=(255, 205, 60), width=2)
+    dr.text((20 + 14 * s, 14), f"loot chest  x{n['chest']}", fill=(240, 240, 240), font_size=12 * s)
+    dr.ellipse((14, 14 + 20 * s, 14 + 12 * s, 14 + 32 * s), outline=(235, 60, 50), width=2)
+    dr.text((20 + 14 * s, 14 + 20 * s), f"mob spawner  x{n['spawner']}", fill=(240, 240, 240), font_size=12 * s)
 
 
 def _clear(w, x, y, z):
@@ -113,14 +146,14 @@ def inside(w, v, rl, out, small, tag):
         for b in cs:
             d2 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
             if cells_only:   # from the corridor, a slanting look through the bars into the cells
-                if L._cheb(a) > R - 3 or L._cheb(b) != R or not 16 <= d2 <= 45:
+                if L._cheb(a) > R - 4 or L._cheb(b) != R or not 25 <= d2 <= 70:
                     continue
                 n = L._face_of(b)[0]
                 if n is None or ((b[0] - a[0]) * n[0] + (b[1] - a[1]) * n[1]) < 0.9 * d2 ** 0.5:
                     continue
                 stuff = sum(w.get(b[0] + i, f + 1, b[1] + j) not in ("air", "iron_bars")
                             for i in (-1, 0, 1) for j in (-1, 0, 1))
-                d2 = stuff * 10 - abs(d2 - 25)
+                d2 = stuff * 10 - abs(d2 - 45)
             if best and d2 <= best[0]:
                 continue
             if los(a, b):
@@ -139,8 +172,9 @@ def inside(w, v, rl, out, small, tag):
         for t in hits:
             for a in stand:
                 d2 = (a[0] - t[0]) ** 2 + (a[1] - t[1]) ** 2
-                sc_ = -abs(d2 - 30)
-                if 14 <= d2 <= 60 and (pick is None or sc_ > pick[0]) and los(a, t):
+                near = rl["kind"] == "bedchamber"   # the bed fills the view instead of sitting small at the back
+                sc_ = -abs(d2 - (10 if near else 30))
+                if (6 if near else 14) <= d2 <= (24 if near else 60) and (pick is None or sc_ > pick[0]) and los(a, t):
                     pick = (sc_, a, t)
         if pick:
             _, eye_c, t = pick
@@ -148,12 +182,16 @@ def inside(w, v, rl, out, small, tag):
     d = np.array([tx - eye_c[0], tz - eye_c[1]], float)
     d /= max(np.linalg.norm(d), 1e-6)
     ex, ez = eye_c[0] + 0.5 - d[0] * 0.4, eye_c[1] + 0.5 - d[1] * 0.4
-    cam = {"eye": (ex, f + 2.5, ez), "target": (tx + 0.5, f + 1.6, tz + 0.5), "fov": 66}
+    # cells and bedroom: eye above the 2-high bars / crates, looking down into the room
+    eh, th = {"cellblock": (3.4, 1.0), "bedchamber": (3.2, 1.0)}.get(rl["kind"], (2.5, 1.6))
+    cam = {"eye": (ex, f + eh, ez), "target": (tx + 0.5, f + th, tz + 0.5), "fov": 66}
     G_ = vd.DetailGrid(w, res=16, box=(int(min(c[0] for c in cells)) - 8, int(max(c[0] for c in cells)) + 9,
                                       f - 1, top + 2,
                                       int(min(c[1] for c in cells)) - 8, int(max(c[1] for c in cells)) + 9))
     W, H = (480, 300) if small else (1280, 800)
-    im = vd.render(G_, cam, W, H, amb=0.42, interior_floor=0.3, fog=300, exposure=1.35, ss=1 if small else 2)
+    lit = {"cellblock": (0.55, 0.42, 1.5), "crypt": (0.5, 0.38, 1.5), "ossuary": (0.5, 0.38, 1.5)}
+    amb, fl, ex_ = lit.get(rl["kind"], (0.42, 0.3, 1.35))
+    im = vd.render(G_, cam, W, H, amb=amb, interior_floor=fl, fog=300, exposure=ex_, ss=1 if small else 2)
     p = os.path.join(out, f"inside_{tag}.png")
     im.save(p)
     print("saved", p, cam, flush=True)

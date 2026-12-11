@@ -242,6 +242,7 @@ public final class StructGenSelfTest {
         check(target.name() + "_blocks_built", built >= target.minBuilt(),
                 "built=" + built + " (need " + target.minBuilt() + ") top=" + top.subList(0, Math.min(6, top.size())));
         if (target.name().equals("lich_tower")) {
+            checkLichBlockStates(level);
             checkLichWalk(level); // before checkRevamp, which takes the boss spawner away when it sets the boss off
         }
         if (target.palette() != null) {
@@ -649,6 +650,48 @@ public final class StructGenSelfTest {
      * at most 3.5, never jumps. Every storey, every side room and the boss room (LichWalkPlan, written by the exporter)
      * must be reached. Also counts the loot chests and barrels, how many of them the walk passes, and the mob spawners.
      */
+    /** Every block state in the Lich Tower templates names a real block and only properties and values that block has. */
+    private static void checkLichBlockStates(ServerLevel level) {
+        int files = 0;
+        int states = 0;
+        List<String> bad = new ArrayList<>();
+        for (Map.Entry<Identifier, net.minecraft.server.packs.resources.Resource> e : level.getServer().getResourceManager()
+                .listResources("structure/lich", id -> id.getNamespace().equals(TwilightReckoning.MOD_ID)
+                        && id.getPath().endsWith(".nbt")).entrySet()) {
+            files++;
+            net.minecraft.nbt.CompoundTag tag;
+            try (java.io.InputStream in = e.getValue().open()) {
+                tag = net.minecraft.nbt.NbtIo.readCompressed(in, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            } catch (java.io.IOException ex) {
+                bad.add(e.getKey() + " unreadable");
+                continue;
+            }
+            net.minecraft.nbt.ListTag palette = tag.getListOrEmpty("palette");
+            for (int i = 0; i < palette.size(); i++) {
+                net.minecraft.nbt.CompoundTag st = palette.getCompoundOrEmpty(i);
+                states++;
+                String name = st.getStringOr("Name", "");
+                Identifier bid = Identifier.tryParse(name);
+                java.util.Optional<net.minecraft.world.level.block.Block> block = bid == null ? java.util.Optional.empty()
+                        : BuiltInRegistries.BLOCK.getOptional(bid);
+                if (block.isEmpty()) {
+                    bad.add(name);
+                    continue;
+                }
+                net.minecraft.nbt.CompoundTag props = st.getCompoundOrEmpty("Properties");
+                for (String k : props.keySet()) {
+                    net.minecraft.world.level.block.state.properties.Property<?> prop = block.get().getStateDefinition().getProperty(k);
+                    String v = props.getStringOr(k, "");
+                    if (prop == null || prop.getValue(v).isEmpty()) {
+                        bad.add(name + "[" + k + "=" + v + "]");
+                    }
+                }
+            }
+        }
+        check("lich_tower_block_states_valid", files > 0 && bad.isEmpty(),
+                "files=" + files + " states=" + states + " bad=" + bad.stream().distinct().limit(10).toList());
+    }
+
     private static void checkLichWalk(ServerLevel level) {
         BoundingBox box = start.getBoundingBox();
         String variant = start.getPieces().isEmpty() || !(start.getPieces().getFirst() instanceof BlueprintPiece bp) ? "?"
@@ -667,11 +710,13 @@ public final class StructGenSelfTest {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
                 for (int y = box.minY(); y <= box.maxY(); y++) {
                     p.set(x, y, z);
-                    String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString();
+                    net.minecraft.world.level.block.Block block = level.getBlockState(p).getBlock();
+                    String id = block instanceof net.minecraft.world.level.block.ChestBlock ? "chest"
+                            : BuiltInRegistries.BLOCK.getKey(block).toString();
                     switch (id) {
                         case "twilightforest:lich_boss_spawner" -> boss = p.immutable();
-                        case "minecraft:chest", "minecraft:barrel" -> {
-                            if (id.equals("minecraft:chest")) {
+                        case "chest", "minecraft:barrel" -> {
+                            if (id.equals("chest")) {
                                 chests++;
                             } else {
                                 barrels++;
@@ -700,7 +745,8 @@ public final class StructGenSelfTest {
         }
         log("lich_tower interior variant=" + variant + " chests=" + chests + " barrels=" + barrels + " loot=" + lootContainers
                 + " spawners=" + spawners + " mobs=" + mobs);
-        check("lich_tower_loot_containers", chests >= 12 && lootContainers >= 15,
+        // every chest and barrel holds Twilight Forest loot, 30 to 45 of them a tower
+        check("lich_tower_loot_containers", lootContainers >= 30 && lootContainers <= 45 && lootContainers == chests + barrels,
                 "chests=" + chests + " barrels=" + barrels + " with_tf_loot_table=" + lootContainers);
         check("lich_tower_mob_spawners", spawners >= 3 && spawnersWithMob == spawners,
                 "spawners=" + spawners + " with_mob=" + spawnersWithMob + " mobs=" + mobs);

@@ -111,11 +111,14 @@ def floor_at(V, g, x, z, y_top, y_min=0):
     return None
 
 
-def chest(table, x, y, z, facing="north"):
+def chest(table, x, y, z, facing="north", wood=None):
+    """a loot chest; wood names a Twilight Forest chest (dark, canopy, twilight_oak, mangrove...)"""
     seed = int(bk.hsh(x, y, z, 13) * 2 ** 40)
-    nbt = ex.Compound({"id": ex.String("minecraft:chest"), "LootTable": ex.String(table),
+    bid, beid = ((f"twilightforest:{wood}_chest", "twilightforest:chest") if wood
+                 else ("minecraft:chest", "minecraft:chest"))
+    nbt = ex.Compound({"id": ex.String(beid), "LootTable": ex.String(table),
                        "LootTableSeed": ex.nbtlib.Long(seed)})
-    return "minecraft:chest", {"facing": facing, "type": "single", "waterlogged": "false"}, nbt
+    return bid, {"facing": facing, "type": "single", "waterlogged": "false"}, nbt
 
 
 def extras(spawner=None, chests=(), shields=False, pedestal=None):
@@ -234,7 +237,7 @@ def lich_items(items):
         for (x, y, z), it in items.items():
             kind = it[0]
             if kind == "chest":
-                out[(x, y, z)] = chest(it[1], x, y, z, it[2])
+                out[(x, y, z)] = chest(it[1], x, y, z, it[2], it[3] if len(it) > 3 else "dark")
             elif kind == "barrel":
                 out[(x, y, z)] = ("minecraft:barrel", {"facing": it[2], "open": "false"},
                                   _loot("minecraft:barrel", it[1], x, y, z))
