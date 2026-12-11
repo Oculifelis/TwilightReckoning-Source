@@ -75,7 +75,7 @@
     "allow_biome_surface_decorations": false,
     "allow_biome_underground_decorations": true,
     "allow_biome_vegetation": false,
-    "chunk_clearance_radius": 0.0
+    "chunk_clearance_radius": 3.125
   },
   "hint_creature": {
     "hint_item": {

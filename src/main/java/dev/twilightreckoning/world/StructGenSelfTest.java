@@ -818,6 +818,7 @@ public final class StructGenSelfTest {
             }
         }
         int reachable = 0;
+        List<String> stuck = new ArrayList<>();
         for (BlockPos cp : containers) {
             boolean near = false;
             for (int[] d : dirs) {
@@ -826,12 +827,34 @@ public final class StructGenSelfTest {
             }
             if (near) {
                 reachable++;
+            } else {
+                stuck.add((cp.getX() - boss.getX()) + "," + (cp.getY() - boss.getY()) + "," + (cp.getZ() - boss.getZ()));
             }
         }
         check("lich_tower_walk_reaches_all", missed.isEmpty(), "variant=" + variant + " points=" + plan.size() + " missed="
                 + missed + " standing_spots=" + seen.size());
         check("lich_tower_loot_reachable", reachable == containers.size(),
-                "loot containers next to the walk=" + reachable + "/" + containers.size());
+                "loot containers next to the walk=" + reachable + "/" + containers.size() + " unreachable(from boss)=" + stuck);
+        // forest trees must not grow inside the tower: a canopy tree in the yard once filled a hanging room with leaves
+        int treeBlocks = 0;
+        BlockPos firstTree = null;
+        for (int x = boss.getX() - 32; x <= boss.getX() + 32; x++) {
+            for (int z = boss.getZ() - 32; z <= boss.getZ() + 32; z++) {
+                for (int y = box.minY(); y <= box.maxY(); y++) {
+                    p.set(x, y, z);
+                    net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
+                    if (st.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
+                            && !st.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) {
+                        treeBlocks++;
+                        if (firstTree == null) {
+                            firstTree = p.immutable();
+                        }
+                    }
+                }
+            }
+        }
+        check("lich_tower_no_trees_inside", treeBlocks == 0, "natural leaves within 32 of the boss spawner=" + treeBlocks
+                + (firstTree == null ? "" : " first=" + firstTree));
     }
 
     private static volatile List<net.minecraft.world.entity.Entity> JOINED;
