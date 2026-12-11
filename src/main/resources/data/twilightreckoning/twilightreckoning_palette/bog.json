@@ -47,6 +47,26 @@
     "leaves": {
       "default": "minecraft:mangrove_leaves",
       "blocks": []
+    },
+    "jar": {
+      "default": "twilightforest:mason_jar",
+      "blocks": []
+    },
+    "skull_candle": {
+      "default": "twilightforest:skeleton_skull_candle",
+      "blocks": []
+    },
+    "zombie_candle": {
+      "default": "twilightforest:zombie_skull_candle",
+      "blocks": []
+    },
+    "bones": {
+      "default": "minecraft:bone_block",
+      "blocks": []
+    },
+    "planks": {
+      "default": "minecraft:mangrove_planks",
+      "blocks": []
     }
   }
 }
