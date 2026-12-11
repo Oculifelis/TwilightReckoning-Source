@@ -38,6 +38,31 @@ P = sc.Palette({
     "water": ("minecraft:water", "water", "stone_brick"),
     "hazard": ("minecraft:lava", "lava", "stone_brick"),
     "light": ("minecraft:lantern", "lantern", "stone_brick"),
+    # lived-in corners: Twilight Forest blocks (drawn here with the mod's own textures, tf_ names)
+    "plank_oak": ("twilightforest:twilight_oak_planks", "tf_twilight_oak_planks", "tf_twilight_oak"),
+    "plank_canopy": ("twilightforest:canopy_planks", "tf_canopy_planks", "tf_canopy"),
+    "oak_log": ("twilightforest:twilight_oak_log", "log_tf_twilight_oak", "tf_twilight_oak"),
+    "oak_fence": ("twilightforest:twilight_oak_fence", "tf_twilight_oak_fence", "tf_twilight_oak"),
+    "step": ("minecraft:mossy_stone_bricks", "mossy_stone_bricks", "mossy_stone_brick"),
+    "etched": ("twilightforest:etched_nagastone", "tf_etched_nagastone", "stone_brick"),
+    "etched_mossy": ("twilightforest:mossy_etched_nagastone", "tf_mossy_etched_nagastone", "stone_brick"),
+    "etched_cracked": ("twilightforest:cracked_etched_nagastone", "tf_cracked_etched_nagastone", "stone_brick"),
+    "npillar": ("twilightforest:nagastone_pillar", "tf_nagastone_pillar", "stone_brick"),
+    "npillar_mossy": ("twilightforest:mossy_nagastone_pillar", "tf_mossy_nagastone_pillar", "stone_brick"),
+    "npillar_cracked": ("twilightforest:cracked_nagastone_pillar", "tf_cracked_nagastone_pillar", "stone_brick"),
+    "nhead": ("twilightforest:nagastone_head", "tf_nagastone_head", "stone_brick"),
+    "spiral": ("twilightforest:spiral_bricks", "tf_spiral_bricks", "stone_brick"),
+    "firefly_jar": ("twilightforest:firefly_jar", "tf_firefly_jar", "tf_dark"),
+    "mason_jar": ("twilightforest:mason_jar", "tf_mason_jar", "tf_dark"),
+    "moss_patch": ("twilightforest:moss_patch", "plant_moss", "stone_brick"),
+    "clover": ("twilightforest:clover_patch", "plant_clover", "stone_brick"),
+    "mayapple": ("twilightforest:mayapple", "plant_mayapple", "stone_brick"),
+    "fiddlehead": ("twilightforest:fiddlehead", "plant_fiddlehead", "stone_brick"),
+    "mushgloom": ("twilightforest:mushgloom", "plant_mushgloom", "stone_brick"),
+    "pot_mayapple": ("twilightforest:potted_mayapple", "pot_mayapple", "stone_brick"),
+    "pot_fiddlehead": ("twilightforest:potted_fiddlehead", "pot_fiddlehead", "stone_brick"),
+    "pot_mushgloom": ("twilightforest:potted_mushgloom", "pot_mushgloom", "stone_brick"),
+    "pot_sapling": ("twilightforest:potted_twilight_oak_sapling", "pot_sapling", "stone_brick"),
 })
 
 
@@ -120,7 +145,8 @@ def hedge_maze(w, half, inner_half, pitch, th, hh, seed, holes=(), big=False):
     n = (2 * half - 6) // pitch
     span = n * pitch + th
     ox = C - span // 2
-    keep = [(i, j) for i in range(n) for j in range(n)
+    w._maze = (ox, n, pitch, th)
+    keep =[(i, j) for i in range(n) for j in range(n)
             if abs(ox + i * pitch + pitch / 2 - C) < inner_half + 1 and abs(ox + j * pitch + pitch / 2 - C) < inner_half + 1]
     east, south = sc.maze(n, n, seed, loops=0.18, keep_open=keep)
     m2 = sc.maze_walls(n, n, pitch, th, east, south, outer=False)
@@ -321,6 +347,328 @@ def build_C():
         x, z = int(w.rng.integers(C - half + 6, C + half - 6)), int(w.rng.integers(C - half + 6, C - ah - 4))
         w.tree_dark(x, z)
     return w, cams(half, ah, G - 1)
+
+
+# ------------------------------------------------------------------ lived-in corners of the shipped courtyard
+FACE = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}
+DIRS4 = ((0, 1), (0, -1), (1, 0), (-1, 0))
+# each terrace's keepers left one chest, filled from the Twilight Forest table that fits the spot
+TERRACE_LOOT = {"fire": ("twilightforest:chests/basement", "twilight_oak"),
+                "reservoir": ("twilightforest:chests/fancy_well", "canopy"),
+                "channel": ("twilightforest:chests/tree_cache", "twilight_oak"),
+                "statue": ("twilightforest:chests/graveyard", "dark")}
+MAZE_LOOT = ("twilightforest:chests/hedge_maze", "twilight_oak")
+SOFT = ("water", "hazard", "moss_patch", "clover", "mayapple", "fiddlehead", "mushgloom")
+
+
+def _role(r):
+    return P(r) if r in P.roles else r
+
+
+def _put(w, x, y, z, r, props=None):
+    w.put(x, y, z, _role(r))
+    if props:
+        w._props[(x, y, z)] = (P.roles[r][0] if r in P.roles else "minecraft:" + r, props)
+
+
+def _chest(w, x, y, z, table, facing, wood):
+    w.put(x, y, z, "chest")
+    w._items[(x, y, z)] = ("chest", table, facing, wood)
+
+
+def walk_names(w):
+    """block names for the walk check, with water, lava and plants open like in the game"""
+    W, mats = w.W, w.mats
+    soft = {P(r) for r in SOFT}
+    moss = P.slab("moss")
+
+    def names(x, y, z):
+        if 0 <= x < W.shape[0] and 0 <= y < W.shape[1] and 0 <= z < W.shape[2]:
+            v = W[x, y, z]
+            if v == 0:
+                return None
+            n = mats[v]
+            if n in soft:
+                return None
+            return "moss_carpet" if n == moss or n == "lily_pad" else n
+        return None
+    return names
+
+
+def reach(w):
+    import struct_a_lich as lich
+    return lich.walk(walk_names(w), (C, G + 1, C + 57))
+
+
+def _open(w, x, y, z):
+    n = w.get(x, y, z)
+    return n == "air" or n == P.slab("moss") or n in {P(r) for r in SOFT[2:]}
+
+
+def _frame(cx, cz, n):
+    nx, nz = n
+    tx, tz = -nz, nx
+    return lambda u, v: (cx + nx * u + tx * v, cz + nz * u + tz * v), (tx, tz)
+
+
+def _flight(w, at, v0=-2):
+    """a way up through the terrace parapet: a slab step in the gap, then half-block steps along the inside"""
+    x, z = at(8, v0)
+    for y in range(G + 1, G + 7):
+        w.put(x, y, z, "air")
+    w.put(x, G + 1, z, P.slab("step"))
+    cells = {(x, z)}
+    for k, f in enumerate((2.0, 2.5, 3.0, 3.5)):
+        x, z = at(7, v0 + k)
+        cells.add((x, z))
+        for y in range(G + 1, G + 7):
+            w.put(x, y, z, "air")
+        for y in range(G + 1, G + int(f)):
+            w.put(x, y, z, P("step"))
+        if f % 1:
+            w.put(x, G + int(f), z, P.slab("step"))
+    for k in range(2):   # a rail where the steps sink deepest
+        x, z = at(6, v0 + k)
+        w.put(x, G + 4, z, P("oak_fence"))
+        cells.add((x, z))
+    return cells
+
+
+def _free(w, x, z, res, y=G + 4):
+    """an empty spot on solid ground, off the stair and its landing"""
+    if (x, z) in res:
+        return False
+    below = w.get(x, y - 1, z)
+    return w.get(x, y, z) in ("air", P.slab("moss")) and below != "air" and below not in (P("water"), P("hazard")) \
+        and w.get(x, y + 1, z) in ("air", P.slab("moss"))
+
+
+def dress_terrace(w, cx, cz, kind, n, rng):
+    at, t = _frame(cx, cz, n)
+    res = _flight(w, at)
+    res |= {at(7, v) for v in range(-3, 4)} | {at(6, v) for v in range(-3, 3)}   # landing stays clear
+    face = lambda u, v: FACE[(n[0] * u + t[0] * v, n[1] * u + t[1] * v)]   # world facing of a local direction
+    Y = G + 4
+
+    def put(u, v, r, y=Y, props=None, force=False):
+        x, z = at(u, v)
+        if force or y > Y or _free(w, x, z, res, y):
+            _put(w, x, y, z, r, props)
+            return True
+        return False
+
+    def post(u, v, top="light"):   # twilight oak fence post with a lantern or a firefly jar
+        if put(u, v, "oak_fence"):
+            put(u, v, "oak_fence", Y + 1)
+            put(u, v, top, Y + 2)
+
+    def patches(k, roles, near=6):
+        for _ in range(k):
+            u, v = int(rng.integers(-near, near + 1)), int(rng.integers(-near, near + 1))
+            put(u, v, roles[int(rng.integers(len(roles)))])
+
+    table, wood = TERRACE_LOOT[kind]
+    if kind == "fire":   # the keepers' watch fire: benches round the pit, a woodpile, lantern posts, their stores
+        for v in (-1, 0, 1):
+            put(-4, v, P.stair("plank_oak", face(-1, 0)))
+        for u in (-1, 0, 1):
+            put(u, 4, P.stair("plank_oak", face(0, 1)))
+            put(u, -4, P.stair("plank_oak", face(0, -1)))
+        for u, v, hh in ((-6, -6, 3), (-6, -5, 2), (-5, -6, 2), (-6, -4, 1), (-4, -6, 1)):
+            for k in range(hh):
+                put(u, v, "oak_log", Y + k)
+        put(-4, -5, "oak_log")
+        put(-4, -5, "mason_jar", Y + 1)
+        post(-6, 6)
+        post(5, -6)
+        post(5, 6)
+        put(-6, 2, "oak_log")
+        put(-6, 2, "firefly_jar", Y + 1)
+        x, z = at(-7, 3)
+        _chest(w, x, Y, z, table, face(1, 0), wood)
+        put(-7, 4, "decorated_pot")
+        patches(6, ("moss_patch", "clover"))
+    elif kind == "reservoir":   # the cistern: lily pads, pots and a bench on the rim, a lantern at each far corner
+        for u in range(-5, 6):
+            for v in range(-5, 6):
+                x, z = at(u, v)
+                if w.get(x, Y - 1, z) == P("water") and rng.random() < 0.12:
+                    w.put(x, Y, z, "lily_pad")
+        for u in (-2, -1, 0, 1):
+            put(u, 7, P.stair("plank_oak", face(0, 1)))
+        for u, v, r in ((-7, -7, "decorated_pot"), (-7, -6, "decorated_pot"), (-6, -7, "pot_fiddlehead"),
+                        (-7, 6, "pot_sapling"), (6, -7, "cauldron"), (5, -7, "decorated_pot")):
+            put(u, v, r)
+        post(-6, 6)
+        post(6, -6, "firefly_jar")
+        post(6, 6)
+        x, z = at(-7, 0)
+        _chest(w, x, Y, z, table, face(1, 0), wood)
+        put(-7, 1, "mason_jar")
+        patches(5, ("moss_patch",), 7)
+    elif kind == "channel":   # the gardeners' plot: potting bench, beds either side of the water, footbridges
+        wx = lambda dx, dz: (cx + dx, cz + dz)
+        res_w = res
+
+        def putw(dx, dz, r, y=Y):
+            x, z = wx(dx, dz)
+            if y > Y or _free(w, x, z, res_w, y):
+                _put(w, x, y, z, r)
+                return True
+            return False
+        for dx in (-3, 3):   # plank footbridges over the channel
+            for dz in (-1, 0, 1):
+                x, z = wx(dx, dz)
+                w.put(x, Y, z, P.slab("plank_oak"))
+        north = all(wx(dx, -6) not in res for dx in range(-4, 2))
+        s = -1 if north else 1
+        for dx in range(-4, 1):   # potting bench: a plank counter with pots of twilight plants
+            if putw(dx, 6 * s, P.slab("plank_oak", "top")):
+                putw(dx, 6 * s, ("pot_mayapple", "pot_fiddlehead", "pot_sapling", "pot_mushgloom", "flower_pot")[dx + 4], Y + 1)
+        putw(1, 6 * s, "composter")
+        putw(2, 6 * s, "decorated_pot")
+        for dx in range(2, 6):
+            putw(dx, 4 * s, "mayapple")
+            putw(dx, 3 * s, "fiddlehead")
+        for dx in range(-5, -1):
+            putw(dx, -4 * s, "fiddlehead" if dx % 2 else "mayapple")
+            putw(dx, -3 * s, "clover")
+        for dx in (-1, 0, 1):
+            putw(dx, -6 * s, P.stair("plank_oak", "south" if s < 0 else "north"))
+        for dx, dz in ((-6, 6 * s), (6, -6 * s)):
+            if putw(dx, dz, "oak_fence"):
+                putw(dx, dz, "oak_fence", Y + 1)
+                putw(dx, dz, "light", Y + 2)
+        x, z = wx(4, 7 * s)
+        _chest(w, x, Y, z, table, "north" if s > 0 else "south", wood)
+        putw(5, 7 * s, "mason_jar")
+    elif kind == "statue":   # the serpent shrine: an etched ring, candle plinths, a kneeling bench, offerings
+        for u in range(-5, 6):
+            for v in range(-5, 6):
+                if max(abs(u), abs(v)) == 5:
+                    x, z = at(u, v)
+                    if (x, z) not in res:
+                        w.put(x, Y - 1, z, P("etched_mossy") if (u * 7 + v * 3) % 4 == 0 else P("etched"))
+        for u, v in ((-4, -4), (-4, 4), (4, -4), (4, 4)):
+            if put(u, v, "etched"):
+                put(u, v, ("candle_white_3", "candle_white_2", "candle_purple_2", "candle_white_4")[(u + v + 8) // 4 % 4], Y + 1)
+        for v in (-1, 0, 1):
+            put(-6, v, P.stair("plank_oak", face(-1, 0)))
+        put(-4, 1, "skeleton_skull")
+        put(-4, -2, "decorated_pot")
+        put(4, 0, "skeleton_skull")
+        put(0, -4, "candle_white_3")
+        put(0, 4, "candle_white_2")
+        x, z = at(-7, 3)
+        _chest(w, x, Y, z, table, face(1, 0), wood)
+        put(-7, 4, "candle_white_1")
+        patches(4, ("moss_patch",), 7)
+
+
+def maze_dead_ends(w):
+    ox, n, pitch, th = w._maze
+    out = []
+    for i in range(n):
+        for j in range(n):
+            x0, z0 = ox + i * pitch + th, ox + j * pitch + th
+            cx, cz = x0 + 2, z0 + 2
+            if not all(_open(w, x, y, z) for x in range(x0, x0 + 5) for z in range(z0, z0 + 5) for y in (G + 1, G + 3)):
+                continue
+            if any(w.get(x, G, z) == "air" for x in range(x0, x0 + 5) for z in range(z0, z0 + 5)):
+                continue
+            opens = [d for d in DIRS4 if all(_open(w, cx + d[0] * 4 + d[1] * k, G + 2, cz + d[1] * 4 + d[0] * k)
+                                              for k in (-1, 0, 1))]
+            if len(opens) == 1:
+                out.append((cx, cz, opens[0]))
+    return out
+
+
+def dress_dead_end(w, cx, cz, op, kind, rng):
+    b = (-op[0], -op[1])
+    at, t = _frame(cx, cz, b)
+    face = lambda u, v: FACE[(b[0] * u + t[0] * v, b[1] * u + t[1] * v)]
+    Y = G + 1
+
+    def put(u, v, r, y=Y, props=None):
+        x, z = at(u, v)
+        _put(w, x, y, z, r, props)
+    if kind == "chest":   # a lost cache behind a broken pillar
+        x, z = at(2, 0)
+        _chest(w, x, Y, z, MAZE_LOOT[0], face(-1, 0), MAZE_LOOT[1])
+        put(2, -2, "npillar_mossy")
+        put(2, -1, "npillar_mossy")
+        put(2, 2, "npillar_cracked")
+        put(2, 2, "npillar_cracked", Y + 1)
+        put(2, 1, "etched_cracked")
+        put(2, 1, "firefly_jar", Y + 1)
+        put(0, -2, "moss_patch")
+        put(1, 2, "mushgloom")
+    elif kind == "fallen":   # a serpent column that fell across the end of the walk
+        for v in (-1, 0, 1):
+            put(2, v, "npillar_mossy")
+        put(2, -2, "npillar_cracked")
+        put(2, -2, "npillar_cracked", Y + 1)
+        put(2, -2, "npillar_cracked", Y + 2)
+        put(1, 2, "etched_cracked")
+        put(1, -1, "moss_patch")
+        put(0, 0, "moss_patch")
+        put(2, 2, "mushgloom")
+    elif kind == "urn":   # a funeral urn on a spiral plinth, benches either side
+        put(2, 0, "spiral")
+        put(2, 0, "decorated_pot", Y + 1)
+        for u in (0, 1):
+            put(u, -2, P.stair("plank_oak", face(0, -1)))
+            put(u, 2, P.stair("plank_oak", face(0, 1)))
+        put(2, -2, "pot_mushgloom")
+        put(2, 2, "pot_fiddlehead")
+        put(0, 0, "clover")
+    elif kind == "shrine":   # a serpent head on an etched plinth, candles to each side
+        put(2, 0, "etched_mossy")
+        put(2, 0, "nhead", Y + 1, {"facing": face(-1, 0)})
+        for v in (-2, 2):
+            put(2, v, "spiral")
+            put(2, v, "candle_white_3" if v < 0 else "candle_white_2", Y + 1)
+        put(1, 1, "skeleton_skull")
+        put(1, -1, "candle_purple_1")
+        put(0, 2, "moss_patch")
+    elif kind == "rest":   # a gardener's bench under a firefly lamp, ferns along the hedge
+        for v in (-1, 0, 1):
+            put(2, v, P.stair("plank_oak", face(1, 0)))
+        put(2, 2, "oak_fence")
+        put(2, 2, "oak_fence", Y + 1)
+        put(2, 2, "firefly_jar", Y + 2)
+        for v in (-2, -1):
+            put(0, -2 if v == -2 else 2, "fiddlehead")
+        put(2, -2, "mayapple")
+        put(1, -2, "mayapple")
+        put(-1, 0, "clover")
+
+
+def dress(w, half, corners):
+    """lived-in corners: themed terraces with a way up and one chest each, ruined and furnished maze dead ends"""
+    w._items, w._props = getattr(w, "_items", {}), getattr(w, "_props", {})
+    rng = np.random.default_rng(7)
+    r0 = reach(w)
+    for cx, cz, kind in corners:
+        sx, sz = np.sign(cx - C), np.sign(cz - C)
+        for n in ((-sx, 0), (0, -sz), (sx, 0), (0, sz)):
+            n = (int(n[0]), int(n[1]))
+            gx, gz = cx + n[0] * 9 + (-n[1]) * -2, cz + n[1] * 9 + n[0] * -2
+            if (gx, gz) in r0:
+                dress_terrace(w, cx, cz, kind, n, rng)
+                break
+        else:
+            raise SystemExit(f"no walk reaches the {kind} terrace")
+    ends = maze_dead_ends(w)
+    ends = [e for e in ends if (e[0], e[1]) in r0 or any((e[0] + d[0], e[1] + d[1]) in r0 for d in DIRS4)]
+    # spread the dressed ends round the court: take them in angle order, every other one
+    ends.sort(key=lambda e: math.atan2(e[1] - C, e[0] - C))
+    pick = ends[::2] if len(ends) > 12 else ends
+    kinds = ("chest", "fallen", "urn", "shrine", "rest", "fallen", "chest", "urn", "shrine", "rest", "fallen", "urn")
+    for (cx, cz, op), kind in zip(pick, kinds):
+        dress_dead_end(w, cx, cz, op, kind, rng)
+    w._dead_ends = list(zip(pick, kinds))
+    return w
 
 
 BUILDS = {"O": build_O, "A": build_A, "B": build_B, "C": build_C}

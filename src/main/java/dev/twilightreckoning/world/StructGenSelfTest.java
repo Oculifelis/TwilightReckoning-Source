@@ -245,6 +245,7 @@ public final class StructGenSelfTest {
             checkLichBlockStates(level);
             checkLichWalk(level); // before checkRevamp, which takes the boss spawner away when it sets the boss off
         }
+        InteriorChecksA.run(level, target.name(), start, StructGenSelfTest::check); // before checkRevamp sets the boss off
         if (target.palette() != null) {
             checkRevamp(level, target, counts);
         }
@@ -462,7 +463,7 @@ public final class StructGenSelfTest {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
                 for (int y = box.minY(); y <= box.maxY(); y++) {
                     var st = level.getBlockState(p.set(x, y, z));
-                    if (st.is(net.minecraft.world.level.block.Blocks.CHEST)) {
+                    if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) {
                         chests++;
                     } else if (st.is(net.minecraft.world.level.block.Blocks.SPAWNER)) {
                         spawners++;
@@ -472,8 +473,9 @@ public final class StructGenSelfTest {
                 }
             }
         }
-        check("hedge_maze_loot_and_spawners", chests == l.count(HedgeMazeLayout.CHEST) && spawners == l.count(HedgeMazeLayout.SPAWNER)
-                && chests > 0, "chests=" + chests + "/" + l.count(HedgeMazeLayout.CHEST) + " spawners=" + spawners + "/"
+        int planChests = l.count(HedgeMazeLayout.CHEST) + l.count(HedgeMazeLayout.GAZEBO_CHEST);
+        check("hedge_maze_loot_and_spawners", chests == planChests && spawners == l.count(HedgeMazeLayout.SPAWNER)
+                && chests > 0, "chests=" + chests + "/" + planChests + " spawners=" + spawners + "/"
                 + l.count(HedgeMazeLayout.SPAWNER) + " lanterns=" + lanterns);
     }
 
