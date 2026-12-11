@@ -75,6 +75,7 @@ public final class StructGenSelfTest {
             new Target("final_castle", id -> id.startsWith("twilightforest:castle"), 5000));
 
     private static int tick;
+    private static int rest;
     private static boolean done;
     private static int index;
     private static Structure structure;
@@ -106,10 +107,19 @@ public final class StructGenSelfTest {
         }
         MinecraftServer server = event.getServer();
         tick++;
+        if (tick == 1 && server instanceof net.minecraft.server.dedicated.DedicatedServer ds && ds.pauseWhenEmptySeconds() > 0) {
+            // A fresh server.properties pauses an empty server after 60 s, which would stop this test half way.
+            ds.setPauseWhenEmptySeconds(0);
+        }
         if (tick < 40) {
             return;
         }
+        if (rest > 0) {
+            rest--;
+            return;
+        }
         ServerLevel level = server.getLevel(TF);
+        long t0 = System.nanoTime();
         try {
             if (level == null) {
                 check("tf_dimension", false, "no level " + TF);
@@ -123,6 +133,9 @@ public final class StructGenSelfTest {
             TwilightReckoning.LOG.error("STRUCTGEN exception", e);
             finish(server);
         }
+        // Loading whole structures on the server thread runs far over the 50 ms tick. Empty ticks after each heavy one
+        // let the server's tick clock catch up, so a long run is not read by the watchdog as one stuck tick.
+        rest = (int) Math.min(200, (System.nanoTime() - t0) / 50_000_000L);
     }
 
     private static void step(ServerLevel level, MinecraftServer server) {
