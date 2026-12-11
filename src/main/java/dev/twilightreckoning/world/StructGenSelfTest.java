@@ -107,6 +107,10 @@ public final class StructGenSelfTest {
         }
         MinecraftServer server = event.getServer();
         tick++;
+        if (tick == 1 && server instanceof net.minecraft.server.dedicated.DedicatedServer ds && ds.pauseWhenEmptySeconds() > 0) {
+            // A fresh server.properties pauses an empty server after 60 s, which would stop this test half way.
+            ds.setPauseWhenEmptySeconds(0);
+        }
         if (tick < 40) {
             return;
         }
