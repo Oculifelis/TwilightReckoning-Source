@@ -15,11 +15,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /** Game events of the new bosses: the Keeper's keepsake on its altar. */
-@EventBusSubscriber(modid = TwilightReckoning.MOD_ID)
 public final class NewBossEvents {
     public static final TagKey<Item> KEEPER_KEEPSAKES = TagKey.create(Registries.ITEM,
             Identifier.fromNamespaceAndPath(TwilightReckoning.MOD_ID, "keeper_keepsakes"));

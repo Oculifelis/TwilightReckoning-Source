@@ -25,7 +25,6 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -35,7 +34,6 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * ground nearest the structure's centre, with its home there. Each structure gets its boss once; the list of
  * structures that had theirs is saved with the world.
  */
-@EventBusSubscriber(modid = TwilightReckoning.MOD_ID)
 public final class StructureBossSpawns {
     /** One boss and the structures it lives in. */
     public record Entry(String name, TagKey<Structure> structures, Supplier<EntityType<? extends NewBossEntity>> type) {}
@@ -43,9 +41,15 @@ public final class StructureBossSpawns {
     public static final List<Entry> ENTRIES = new ArrayList<>();
 
     static {
-        ENTRIES.add(new Entry(dev.twilightreckoning.boss.keeper.KeeperEntity.NAME, structures("keeper_structures"), () -> TRNewBosses.KEEPER));
-        ENTRIES.add(new Entry(dev.twilightreckoning.boss.thorn.ThornEntity.NAME, structures("thorn_structures"), () -> TRNewBosses.THORN));
-        ENTRIES.add(new Entry(dev.twilightreckoning.boss.bogbrute.BogBruteEntity.NAME, structures("bog_brute_structures"), () -> TRNewBosses.BOG_BRUTE));
+        if (dev.twilightreckoning.TRConfig.KEEPER.getAsBoolean()) {
+            ENTRIES.add(new Entry(dev.twilightreckoning.boss.keeper.KeeperEntity.NAME, structures("keeper_structures"), () -> TRNewBosses.KEEPER));
+        }
+        if (dev.twilightreckoning.TRConfig.THORN.getAsBoolean()) {
+            ENTRIES.add(new Entry(dev.twilightreckoning.boss.thorn.ThornEntity.NAME, structures("thorn_structures"), () -> TRNewBosses.THORN));
+        }
+        if (dev.twilightreckoning.TRConfig.BOG_BRUTE.getAsBoolean()) {
+            ENTRIES.add(new Entry(dev.twilightreckoning.boss.bogbrute.BogBruteEntity.NAME, structures("bog_brute_structures"), () -> TRNewBosses.BOG_BRUTE));
+        }
     }
 
     private StructureBossSpawns() {}
