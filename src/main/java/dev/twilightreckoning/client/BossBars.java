@@ -22,10 +22,6 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import org.jspecify.annotations.Nullable;
@@ -37,7 +33,6 @@ import org.jspecify.annotations.Nullable;
  * frame, where the fill sits inside the frame, the frame time, and the colour of the trail lost health leaves behind.
  * A boss with no file, or one renamed with a name tag, keeps Twilight Forest's bar.
  */
-@EventBusSubscriber(modid = TwilightReckoning.MOD_ID, value = Dist.CLIENT)
 public final class BossBars {
     private BossBars() { }
 
@@ -57,7 +52,6 @@ public final class BossBars {
     private static Map<String, Bar> byName = Map.of();
     private static final Map<LerpingBossEvent, Trail> TRAILS = new WeakHashMap<>();
 
-    @SubscribeEvent
     public static void reloadListeners(AddClientReloadListenersEvent e) {
         e.addListener(Identifier.fromNamespaceAndPath(TwilightReckoning.MOD_ID, "boss_bars"), (ResourceManagerReloadListener) BossBars::load);
     }
@@ -129,8 +123,7 @@ public final class BossBars {
         return Math.max(p, Mth.lerp(Math.min(1F, since / (float) DRAIN_MS), t.from, p));
     }
 
-    // Runs ahead of Twilight Forest's own bar listener; cancelling stops that one drawing.
-    @SubscribeEvent(priority = EventPriority.HIGH)
+    // Registered at high priority so it runs ahead of Twilight Forest's own bar listener; cancelling stops that one drawing.
     public static void draw(CustomizeGuiOverlayEvent.BossEventProgress e) {
         if (byName.isEmpty()) return;
         LerpingBossEvent event = e.getBossEvent();

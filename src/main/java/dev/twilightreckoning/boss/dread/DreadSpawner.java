@@ -26,7 +26,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -38,7 +37,6 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * in the {@code twilightreckoning:dread_spawners} tag then get what Twilight Forest's other boss spawners do: the boss
  * appears on the spawner with its home there, and the spawner breaks. The rest of the castle is left as built.
  */
-@EventBusSubscriber(modid = TwilightReckoning.MOD_ID)
 public final class DreadSpawner {
     public static final TagKey<Block> DREAD_SPAWNERS = TagKey.create(Registries.BLOCK,
             Identifier.fromNamespaceAndPath(TwilightReckoning.MOD_ID, "dread_spawners"));

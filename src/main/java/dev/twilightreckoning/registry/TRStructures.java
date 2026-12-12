@@ -49,9 +49,12 @@ public final class TRStructures {
     public static final DeferredHolder<Feature<?>, dev.twilightreckoning.world.ArenaSafeThornFeature> THORNS =
         FEATURES.register("thorns", dev.twilightreckoning.world.ArenaSafeThornFeature::new);
 
-    public static void register(IEventBus modBus) {
+    /** Structure types are shared by every structure group; the thorns feature only serves the Thorn Arena. */
+    public static void register(IEventBus modBus, boolean thornArena) {
         TYPES.register(modBus);
-        FEATURES.register(modBus);
+        if (thornArena) {
+            FEATURES.register(modBus);
+        }
         PIECES.register(modBus);
         PROCESSORS.register(modBus);
     }
